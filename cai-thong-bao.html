@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Selami · Cài thông báo</title>
+<link rel="icon" type="image/png" href="logo.png">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Be Vietnam Pro',system-ui,sans-serif;color:#3b3350;background:radial-gradient(800px 500px at 10% -10%,#ffdfe9,transparent 60%),radial-gradient(700px 500px at 110% 10%,#e1ecff,transparent 55%),#fff8f3;min-height:100vh;padding:24px 16px 60px;font-size:14px;line-height:1.6}
+.w{max-width:640px;margin:0 auto}
+h1{font-size:22px;margin-bottom:4px}
+.sub{color:#756d8a;margin-bottom:18px}
+.card{background:#fff;border-radius:20px;box-shadow:0 8px 26px rgba(120,90,140,.08);padding:18px;margin-bottom:14px}
+.card h2{font-size:15px;margin-bottom:8px;display:flex;gap:8px;align-items:center}
+.card h2 span{width:24px;height:24px;border-radius:50%;background:#ec6a8e;color:#fff;font-size:12px;display:grid;place-items:center;flex-shrink:0}
+.k{margin:10px 0}
+.k label{display:block;font-size:12px;font-weight:700;color:#756d8a;margin-bottom:4px}
+.row{display:flex;gap:8px}
+.row input{flex:1;min-width:0;font-family:ui-monospace,Menlo,monospace;font-size:12.5px;padding:10px 12px;border-radius:12px;border:1.5px solid rgba(59,51,80,.1);background:#fffbfc}
+button{font-family:inherit;cursor:pointer;border:none;border-radius:12px;padding:10px 14px;font-weight:600;background:linear-gradient(135deg,#ec6a8e,#ff9f7c);color:#fff;white-space:nowrap}
+button.g{background:#fff;color:#756d8a;border:1px solid rgba(59,51,80,.12)}
+ol{padding-left:20px}
+li{margin:4px 0}
+code{background:#fff1f5;border-radius:6px;padding:1px 6px;font-size:12.5px}
+.warn{background:#fff6ec;border-radius:12px;padding:10px 12px;font-size:12.5px;color:#8a5a1f;margin-top:10px}
+.ok{color:#1a7f59;font-weight:600}
+</style>
+</head>
+<body><div class="w">
+<h1>🔔 Cài thông báo cho Selami</h1>
+<div class="sub">Làm 1 lần duy nhất. Khoá được tạo ngay trên máy của chị, không gửi đi đâu cả.</div>
+
+<div class="card">
+  <h2><span>1</span>Tạo khoá</h2>
+  <button onclick="gen()">Tạo bộ khoá mới</button>
+  <div id="keys" style="display:none">
+    <div class="k"><label>VAPID_PUBLIC_KEY</label><div class="row"><input id="pub" readonly><button class="g" onclick="cp('pub',this)">Chép</button></div></div>
+    <div class="k"><label>VAPID_PRIVATE_KEY (bí mật)</label><div class="row"><input id="priv" readonly><button class="g" onclick="cp('priv',this)">Chép</button></div></div>
+    <div class="k"><label>CRON_SECRET (bí mật)</label><div class="row"><input id="sec" readonly><button class="g" onclick="cp('sec',this)">Chép</button></div></div>
+    <div class="warn">Đừng đóng trang này cho tới khi xong bước 3. Nếu lỡ đóng thì bấm tạo lại và làm lại từ bước 2. Không gửi 2 khoá bí mật cho ai.</div>
+  </div>
+</div>
+
+<div class="card">
+  <h2><span>2</span>Dán vào Vercel</h2>
+  <ol>
+    <li>Vào <b>vercel.com</b> → project <b>selami-money</b> → <b>Settings</b> → <b>Environment Variables</b>.</li>
+    <li>Thêm lần lượt 3 dòng ở trên: ô <b>Key</b> là tên in đậm (vd <code>VAPID_PUBLIC_KEY</code>), ô <b>Value</b> là giá trị chị vừa chép. Bấm <b>Save</b>.</li>
+    <li>Vào tab <b>Deployments</b> → bấm <b>⋯</b> ở bản trên cùng → <b>Redeploy</b>, đợi khoảng 1 phút.</li>
+  </ol>
+</div>
+
+<div class="card">
+  <h2><span>3</span>Tạo hẹn giờ ở cron-job.org</h2>
+  <ol>
+    <li>Đăng ký miễn phí ở <b>cron-job.org</b> → <b>Create cronjob</b>.</li>
+    <li><b>Title</b>: <code>Selami nhac viec</code></li>
+    <li><b>URL</b>: <div class="row" style="margin-top:4px"><input id="url" readonly value="(bấm Tạo bộ khoá ở bước 1 trước)"><button class="g" onclick="cp('url',this)">Chép</button></div></li>
+    <li><b>Execution schedule</b>: chọn <b>Every 5 minutes</b> → <b>Create</b>.</li>
+    <li>Bấm <b>Test run</b>: thấy <code>"ok":true</code> là chạy rồi.</li>
+  </ol>
+</div>
+
+<div class="card">
+  <h2><span>4</span>Bật trên iPhone</h2>
+  <ol>
+    <li>Mở <b>Safari</b> vào <code>selami-money.vercel.app/life.html</code> → nút <b>Chia sẻ</b> → <b>Thêm vào MH chính</b>.</li>
+    <li>Mở Selami từ màn hình chính → bấm <b>🔕</b> → <b>Bật thông báo</b> → <b>Cho phép</b>.</li>
+    <li>Bấm <b>Gửi thử 1 thông báo</b>. Hiện thông báo là xong 🎉</li>
+  </ol>
+</div>
+</div>
+<script>
+const b64u=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+async function gen(){
+  const kp=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']);
+  const pub=await crypto.subtle.exportKey('raw',kp.publicKey);
+  const jwk=await crypto.subtle.exportKey('jwk',kp.privateKey);
+  const sec=b64u(crypto.getRandomValues(new Uint8Array(24)));
+  document.getElementById('pub').value=b64u(pub);
+  document.getElementById('priv').value=jwk.d;
+  document.getElementById('sec').value=sec;
+  document.getElementById('url').value='https://selami-money.vercel.app/api/remind?key='+sec;
+  document.getElementById('keys').style.display='block';
+}
+function cp(id,btn){const el=document.getElementById(id);el.select();navigator.clipboard.writeText(el.value).then(()=>{btn.textContent='Đã chép ✓';setTimeout(()=>btn.textContent='Chép',1500);});}
+</script>
+</body>
+</html>

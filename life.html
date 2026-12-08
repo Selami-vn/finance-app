@@ -1270,7 +1270,6 @@ function renderJList(){
 }
 
 // ================= NHẮC NHỞ =================
-const VAPID_PUB='BBCHLFlG3CdtOTq73U6yV4mBpq_v1r0uNlSxHS0y-USmoB539G8_Gx6Mywz_lybS2VqH7VUU2gPQUAPoFCTCmgg';
 const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const isStandalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 const pushOK=('serviceWorker' in navigator)&&('PushManager' in window)&&('Notification' in window);
@@ -1314,7 +1313,9 @@ async function enablePush(){
     const p=await Notification.requestPermission();
     if(p!=='granted'){renderNotif();toast('Chị chưa cho phép thông báo');return;}
     await navigator.serviceWorker.ready;
-    pushSub=await swReg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(VAPID_PUB)});
+    const kr=await fetch('/api/vapid-public');const kj=await kr.json().catch(()=>({}));
+    if(!kj.key){toast('⚠️ Máy chủ chưa cài khoá thông báo (xem trang Cài thông báo)');return;}
+    pushSub=await swReg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(kj.key)});
     savePushSub();updBell();renderNotif();
     toast('Đã bật thông báo 🔔 Bấm “Gửi thử” để kiểm tra nha');
   }catch(e){console.error(e);toast('⚠️ Chưa bật được: '+esc(e.message));}

@@ -2,12 +2,11 @@
 const webpush = require('web-push');
 
 const DB = 'https://selami-money-default-rtdb.asia-southeast1.firebasedatabase.app';
-const VAPID_PUBLIC = 'BBCHLFlG3CdtOTq73U6yV4mBpq_v1r0uNlSxHS0y-USmoB539G8_Gx6Mywz_lybS2VqH7VUU2gPQUAPoFCTCmgg';
 const VN = 7 * 3600e3; // giờ Việt Nam UTC+7
 
 function setup() {
-  if (!process.env.VAPID_PRIVATE_KEY) throw new Error('Thiếu biến VAPID_PRIVATE_KEY trên Vercel');
-  webpush.setVapidDetails('mailto:ngmy2908@gmail.com', VAPID_PUBLIC, process.env.VAPID_PRIVATE_KEY);
+  if (!process.env.VAPID_PRIVATE_KEY || !process.env.VAPID_PUBLIC_KEY) throw new Error('Chưa cài khoá thông báo trên Vercel (VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY)');
+  webpush.setVapidDetails('mailto:ngmy2908@gmail.com', process.env.VAPID_PUBLIC_KEY, process.env.VAPID_PRIVATE_KEY);
 }
 
 async function dbGet(path) {
@@ -32,4 +31,4 @@ async function send(sub, msg) {
   }
 }
 
-module.exports = { webpush, DB, VAPID_PUBLIC, VN, setup, dbGet, dbPatch, send };
+module.exports = { webpush, DB, VN, setup, dbGet, dbPatch, send };
