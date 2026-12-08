@@ -9,6 +9,17 @@ const toUTC = (date, time) => {
   return Date.UTC(y, m - 1, d, h, mi) - VN;
 };
 const safeKey = s => String(s).replace(/[.#$\[\]\/]/g, '_');
+const addDay = (ds, n) => new Date(Date.UTC(+ds.slice(0, 4), +ds.slice(5, 7) - 1, +ds.slice(8, 10) + n)).toISOString().slice(0, 10);
+const dow = ds => new Date(Date.UTC(+ds.slice(0, 4), +ds.slice(5, 7) - 1, +ds.slice(8, 10))).getUTCDay();
+// Việc lặp lại: có hiện vào ngày ds không (giống logic trong life.html)
+function repOn(r, ds) {
+  if (!r || !r.freq || ds < (r.from || '0000') || (r.until && ds > r.until) || (r.skip && r.skip[ds])) return false;
+  if (r.freq === 'daily') return true;
+  if (r.freq === 'weekly') return (r.days || []).includes(dow(ds));
+  if (r.freq === 'monthly') return +ds.slice(8, 10) === (r.dom || +r.from.slice(8, 10));
+  if (r.freq === 'yearly') return ds.slice(5) === (r.md || r.from.slice(5));
+  return false;
+}
 
 module.exports = async (req, res) => {
   if (!process.env.CRON_SECRET || req.query.key !== process.env.CRON_SECRET) {
@@ -16,7 +27,7 @@ module.exports = async (req, res) => {
   }
   try {
     setup();
-    const [tasks, subs, sent] = await Promise.all([dbGet('life/tasks'), dbGet('life/push'), dbGet('life/sent')]);
+    const [tasks, subs, sent, repeats] = await Promise.all([dbGet('life/tasks'), dbGet('life/push'), dbGet('life/sent'), dbGet('life/repeats')]);
     const S = sent || {};
     const now = Date.now();
     const local = new Date(now + VN);
@@ -24,6 +35,13 @@ module.exports = async (req, res) => {
     const tomorrow = new Date(now + VN + 864e5).toISOString().slice(0, 10);
     const hm = local.getUTCHours() * 60 + local.getUTCMinutes();
     const list = Object.values(tasks || {});
+    // thêm các lần của việc lặp lại trong hôm qua → 2 ngày tới
+    for (const r of Object.values(repeats || {})) {
+      for (let i = -1; i <= 2; i++) {
+        const ds = addDay(today, i);
+        if (repOn(r, ds)) list.push(Object.assign({}, r, { id: `r_${r.id}_${ds}`, date: ds, done: !!(r.done && r.done[ds]) }));
+      }
+    }
     const msgs = [], mark = {};
 
     // 1) Nhắc từng việc theo cài đặt "Nhắc nhở"
@@ -43,7 +61,7 @@ module.exports = async (req, res) => {
     const mk = 'morning_' + today;
     if (hm >= 8 * 60 && hm < 9 * 60 && !S[mk]) {
       const todays = list.filter(t => t && t.date === today && !t.done);
-      const over = list.filter(t => t && t.date && t.date < today && !t.done);
+      const over = list.filter(t => t && t.date && t.date < today && !t.done && !String(t.id).startsWith('r_'));
       if (todays.length || over.length) {
         const parts = [];
         if (todays.length) parts.push(`${todays.length} việc hôm nay`);

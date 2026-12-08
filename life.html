@@ -283,6 +283,12 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
 .tgl input{width:18px;height:18px;accent-color:var(--accent)}
 .mact{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
 .mact .sp{flex:1}
+.wdays{display:none;gap:5px;margin-top:8px;flex-wrap:wrap}
+.wdays.on{display:flex}
+.wdays button{width:40px;height:34px;border-radius:12px;background:#fbf6f9;font-weight:700;font-size:12.5px;color:var(--ink2)}
+.wdays button.on{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff}
+.repnote{font-size:11.5px;color:var(--ink3);margin-top:6px}
+.repnote:empty{display:none}
 .modal{position:relative}
 .pickbtn{display:flex;align-items:center;gap:6px;text-align:left;cursor:pointer;white-space:nowrap;overflow:hidden;font-weight:600}
 .pickbtn small{color:var(--ink3);font-size:11px;font-weight:500}
@@ -468,6 +474,13 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
           <option value="180">3 tiếng</option><option value="240">4 tiếng</option><option value="480">Cả buổi (8 tiếng)</option>
         </select></div>
     </div>
+    <div class="fld"><label>Lặp lại</label>
+      <select class="inp" id="fRep" onchange="updRepUI()">
+        <option value="">Không lặp</option><option value="daily">Hàng ngày</option><option value="weekly">Hàng tuần</option>
+        <option value="monthly">Hàng tháng (cùng ngày)</option><option value="yearly">Hàng năm (cùng ngày)</option>
+      </select>
+      <div class="wdays" id="fDays"></div>
+      <div class="repnote" id="fRepNote"></div></div>
     <label class="tgl"><input type="checkbox" id="fBig"><span>⭐ Hẹn quan trọng<small style="display:block;font-weight:400;color:var(--ink2);font-size:11.5px">Hiện ở mục "Sắp tới" kèm đếm ngược</small></span></label>
     <div class="fld"><label>Nhắc nhở</label>
       <select class="inp" id="fRemind">
@@ -477,6 +490,7 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
     <div class="fld"><label>Ghi chú</label><textarea class="inp" id="fNote" rows="3" placeholder="Chi tiết, link, địa chỉ…"></textarea></div>
     <div class="mact">
       <button class="btn sm dangerous" id="fDel" onclick="deleteFromModal()">Xoá</button>
+      <button class="btn sm dangerous" id="fDelAll" onclick="deleteSeries()" style="display:none">Xoá cả chuỗi</button>
       <button class="btn sm ghost" id="fTmr" onclick="moveTomorrowFromModal()">→ Dời sang mai</button>
       <a class="btn sm ghost" id="fGcal" target="_blank" rel="noopener" style="text-decoration:none">📅 Google Calendar</a>
       <div class="sp"></div>
@@ -562,7 +576,7 @@ const lunLong=ds=>{const l=lun(ds);return `${l.d===15?'Rằm':l.d<=10?'Mùng '+l
 const daysBetween=(a,b)=>Math.round((parseD(b)-parseD(a))/864e5);
 
 // ================= TRẠNG THÁI =================
-let L={tasks:{},journal:{}};
+let L={tasks:{},journal:{},repeats:{}};
 let cur=todayS(), view='day', loaded=false, pendingRender=false;
 let qaCat=localStorage.getItem('life_qacat')||'work';
 let odOpen=false;
@@ -589,7 +603,7 @@ function startSync(){
   $('loading').style.display='flex';
   LREF.on('value',snap=>{
     const v=snap.val()||{};
-    L={tasks:v.tasks||{},journal:v.journal||{}};
+    L={tasks:v.tasks||{},journal:v.journal||{},repeats:v.repeats||{}};
     const first=!loaded;loaded=true;
     $('loading').style.display='none';
     if(drag&&drag.started){pendingRender=true;return;}
@@ -608,7 +622,30 @@ function putTask(t,silent){
   LREF.child('tasks/'+t.id).set(clean(t)).catch(e=>toast('⚠️ Chưa lưu được: '+e.message));
   if(!silent)renderAll();
 }
+// ---- việc lặp lại: lưu 1 "chuỗi", mỗi ngày hiện ra 1 bản ----
+function putRep(r,silent){
+  r.updated=Date.now();L.repeats[r.id]=r;
+  LREF.child('repeats/'+r.id).set(clean(r)).catch(e=>toast('⚠️ Chưa lưu được: '+e.message));
+  if(!silent)renderAll();
+}
+function removeRep(rid){
+  const r=L.repeats[rid];if(!r)return;
+  delete L.repeats[rid];LREF.child('repeats/'+rid).remove();renderAll();
+  toast(`Đã xoá chuỗi “${esc(r.title)}”`,'Hoàn tác',()=>putRep(r));
+}
+function repMark(rid,kind,ds,val){ // kind: done | skip
+  const r=L.repeats[rid];if(!r)return;
+  r[kind]=Object.assign({},r[kind]);if(val)r[kind][ds]=true;else delete r[kind][ds];
+  LREF.child(`repeats/${rid}/${kind}/${ds}`).set(val?true:null);
+}
+// Tách 1 ngày của chuỗi thành việc riêng (khi kéo, dời, sửa riêng ngày đó)
+function detach(inst,changes){
+  repMark(inst.rid,'skip',inst.date,true);
+  const t={id:uid(),title:inst.title,date:inst.date,start:inst.start||'',dur:inst.dur||60,cat:inst.cat,done:!!inst.done,big:!!inst.big,note:inst.note||'',remind:inst.remind??'',created:Date.now(),fromRep:inst.rid};
+  Object.assign(t,changes||{});putTask(t);return t;
+}
 function removeTask(id){
+  if(isRepId(id)){const i=getT(id);if(!i)return;repMark(i.rid,'skip',i.date,true);renderAll();toast(`Đã bỏ “${esc(i.title)}” ngày ${fmtShort(i.date)}`,'Hoàn tác',()=>{repMark(i.rid,'skip',i.date,false);renderAll();});return;}
   const t=L.tasks[id];if(!t)return;
   delete L.tasks[id];
   LREF.child('tasks/'+id).remove();
@@ -617,9 +654,33 @@ function removeTask(id){
 }
 
 // ================= TRUY VẤN =================
-const allTasks=()=>Object.values(L.tasks);
+const singles=()=>Object.values(L.tasks);
+const isRepId=id=>String(id).startsWith('r:');
+function repOn(r,ds){
+  if(!r||!r.freq||ds<(r.from||'0000')||(r.until&&ds>r.until)||(r.skip&&r.skip[ds]))return false;
+  const d=parseD(ds);
+  if(r.freq==='daily')return true;
+  if(r.freq==='weekly')return (r.days||[]).includes(d.getDay());
+  if(r.freq==='monthly')return d.getDate()===(r.dom||parseD(r.from).getDate());
+  if(r.freq==='yearly')return ds.slice(5)===(r.md||r.from.slice(5));
+  return false;
+}
+const instOf=(r,ds)=>Object.assign({},r,{id:`r:${r.id}:${ds}`,rid:r.id,date:ds,done:!!(r.done&&r.done[ds]),rep:true});
+function instRange(a,b){const out=[];const rs=Object.values(L.repeats||{});if(!rs.length)return out;
+  for(let ds=a;ds<=b;ds=addD(ds,1))for(const r of rs)if(repOn(r,ds))out.push(instOf(r,ds));return out;}
+function getT(id){
+  if(!isRepId(id))return L.tasks[id];
+  const [,rid,ds]=id.split(':');const r=L.repeats[rid];return r?instOf(r,ds):null;
+}
+const allTasks=()=>{const td=todayS();return singles().concat(instRange(addD(td,-1),addD(td,1)));};
 const byTime=(a,b)=>((a.start?t2m(a.start):-1)-(b.start?t2m(b.start):-1))||((a.created||0)-(b.created||0));
-const tasksOn=ds=>allTasks().filter(t=>t.date===ds).sort(byTime);
+const tasksOn=ds=>singles().filter(t=>t.date===ds).concat(instRange(ds,ds)).sort(byTime);
+const REPTXT=r=>{const W=['CN','T2','T3','T4','T5','T6','T7'];
+  if(r.freq==='daily')return 'Hàng ngày';
+  if(r.freq==='weekly'){const ds=(r.days||[]).slice().sort((a,b)=>(a||7)-(b||7));return ds.length===7?'Hàng ngày':ds.join()==='1,2,3,4,5'?'Ngày thường':ds.map(x=>W[x]).join(', ')+' hàng tuần';}
+  if(r.freq==='monthly')return `Ngày ${r.dom||parseD(r.from).getDate()} hàng tháng`;
+  if(r.freq==='yearly'){const md=(r.md||r.from.slice(5)).split('-');return `${+md[1]}/${+md[0]} hàng năm`;}
+  return '';};
 function isOver(t){
   if(t.done||!t.date)return false;
   const td=todayS();
@@ -722,7 +783,7 @@ function renderProg(){
 }
 function cardHTML(t,showDate){
   const over=isOver(t);
-  const meta=[showDate?fmtShort(t.date):'',t.start?`${t.start}–${m2t(t2m(t.start)+(t.dur||60))}`:'',t.big?'⭐ Quan trọng':'',t.note?'📝':'',over?'<span class="tag-od">Trễ hạn</span>':''].filter(Boolean).join(' · ');
+  const meta=[showDate?fmtShort(t.date):'',t.start?`${t.start}–${m2t(t2m(t.start)+(t.dur||60))}`:'',t.big?'⭐ Quan trọng':'',t.rep?'🔁':'',t.note?'📝':'',over?'<span class="tag-od">Trễ hạn</span>':''].filter(Boolean).join(' · ');
   return `<div class="tc ${t.done?'done':''} ${over?'over':''}" data-id="${t.id}" style="${cvar(t)}" onpointerdown="pd(event,'${t.id}','card')" onclick="clickTask(event,'${t.id}')">
     <button class="chk" onpointerdown="event.stopPropagation()" onclick="toggleDone(event,'${t.id}')" aria-label="Hoàn thành"></button>
     <div class="tx"><div class="tt">${cat(t).e} ${esc(t.title)}</div>${meta?`<div class="tm">${meta}</div>`:''}</div></div>`;
@@ -755,7 +816,7 @@ function renderTimeline(){
     h+=`<div class="blk ${t.done?'done':''} ${over?'over':''} ${ht>60?'tall':''} ${ht<40?'short':''}" data-id="${t.id}" style="${cvar(t)};top:${top}px;height:${ht}px;left:calc(50px + ${w} * ${it.col});width:calc(${w} - 4px)"
       onpointerdown="pd(event,'${t.id}','block')" onclick="clickTask(event,'${t.id}')">
       <button class="chk" onpointerdown="event.stopPropagation()" onclick="toggleDone(event,'${t.id}')" aria-label="Hoàn thành"></button>
-      <div class="bt">${t.big?'⭐ ':''}${esc(t.title)}</div>
+      <div class="bt">${t.big?'⭐ ':''}${t.rep?'🔁 ':''}${esc(t.title)}</div>
       <div class="bm">${t.start}–${m2t(it.e)}${over?' · <span class="tag-od">Trễ hạn</span>':''}${t.note&&ht>60?' · '+esc(t.note.slice(0,60)):''}</div>
       <div class="rz" onpointerdown="pd(event,'${t.id}','resize')" onclick="event.stopPropagation()"></div></div>`;
   });
@@ -773,7 +834,8 @@ function scrollTimeline(){
 }
 function renderUp(){
   const td=todayS(),lim=addD(td,60);
-  const ts=allTasks().filter(t=>t.big&&!t.done&&t.date>=td&&t.date<=lim).sort((a,b)=>a.date.localeCompare(b.date)||byTime(a,b)).slice(0,6);
+  const seen=new Set();const reps=instRange(td,lim).filter(t=>t.big&&!t.done&&!seen.has(t.rid)&&seen.add(t.rid));
+  const ts=singles().filter(t=>t.big&&!t.done&&t.date>=td&&t.date<=lim).concat(reps).sort((a,b)=>a.date.localeCompare(b.date)||byTime(a,b)).slice(0,6);
   $('upC').innerHTML=`<div class="ch">⭐ Hẹn quan trọng sắp tới</div>`+(ts.length?`<div class="up">${ts.map(t=>{
     const d=parseD(t.date),n=daysBetween(td,t.date);
     const cd=n===0?'Hôm nay':n===1?'Ngày mai':`còn ${n} ngày`;
@@ -821,19 +883,21 @@ function renderMonth(){
 // ================= THAO TÁC VIỆC =================
 function toggleDone(e,id){
   e.stopPropagation();
-  const t=L.tasks[id];if(!t)return;
-  t.done=!t.done;t.doneAt=t.done?Date.now():null;
-  putTask(t);
+  let t;
+  if(isRepId(id)){t=getT(id);if(!t)return;t.done=!t.done;repMark(t.rid,'done',t.date,t.done);renderAll();}
+  else{t=L.tasks[id];if(!t)return;t.done=!t.done;t.doneAt=t.done?Date.now():null;putTask(t);}
   if(t.done){
     const ts=tasksOn(t.date);
     if(ts.length>1&&ts.every(x=>x.done))toast('🎉 Xong hết việc của ngày rồi, giỏi quá chị ơi!');
   }
 }
-function moveToToday(id){const t=L.tasks[id];if(!t)return;t.date=todayS();if(t.start&&t2m(t.start)+(t.dur||60)<=nowMin())t.start='';putTask(t);toast('Đã dời sang hôm nay');}
+function moveToToday(id){
+  const t=getT(id);if(!t)return;const ch={date:todayS()};if(t.start&&t2m(t.start)+(t.dur||60)<=nowMin())ch.start='';
+  if(t.rep)detach(t,ch);else{Object.assign(t,ch);putTask(t);}toast('Đã dời sang hôm nay');}
 function moveAllOverdue(){
   const list=overdueList();if(!list.length)return;
   const td=todayS(),nm=nowMin();
-  list.forEach(t=>{t.date=td;if(t.start&&t2m(t.start)+(t.dur||60)<=nm)t.start='';putTask(t,true);});
+  list.forEach(t=>{const ch={date:td};if(t.start&&t2m(t.start)+(t.dur||60)<=nm)ch.start='';if(t.rep)detach(t,ch);else{Object.assign(t,ch);putTask(t,true);}});
   renderAll();toast(`Đã dời ${list.length} việc sang hôm nay (việc đã quá giờ được đưa vào "Chưa xếp giờ")`);
 }
 // Đọc câu gõ tự nhiên: "quan trọng mai 9h họp chị Oanh", "chiều thứ 6 3h gọi khách 30p", "15/12 sinh nhật mẹ"
@@ -843,20 +907,37 @@ function parseQuick(s){
   const take=(re,fn)=>{const m=x.match(re);if(m){fn(m);x=x.replace(m[0],' ');return true;}return false;};
   // quan trọng
   take(/\s(quan trọng|qtrong|qt|⭐|!+)(?=\s)/i,()=>{big=true;});
+  let freq='',days=[],dom=null;
+  take(/\smỗi\s(sáng|trưa|chiều|tối)(?=\s)/i,m=>{freq=freq||'daily';pod=m[1].toLowerCase();});
   // buổi (+ mai/nay đi kèm)
   take(/\s(sáng|trưa|chiều|tối)(?:\s+(mai|nay|hôm nay|ngày mai))?(?=\s)/i,m=>{pod=m[1].toLowerCase();if(m[2]&&/mai/i.test(m[2]))date=addD(td,1);if(m[2]&&/nay/i.test(m[2]))date=td;});
+  // lặp lại
+  const WN={hai:1,ba:2,'tư':3,'năm':4,'sáu':5,'bảy':6};
+  const wnum=w=>{w=w.toLowerCase().replace(/^thứ\s*/,'').replace(/^t/,'');return /^\d$/.test(w)?(+w-1):WN[w];};
+  take(/\s(?:hàng|mỗi)\s*(ngày|tuần|tháng|năm)(?=\s)/i,m=>{freq={'ngày':'daily','tuần':'weekly','tháng':'monthly','năm':'yearly'}[m[1].toLowerCase()];});
+  take(/\s(?:các\s)?ngày thường(?=\s)/i,()=>{days=[1,2,3,4,5];});
+  take(/\s(?:các\s)?cuối tuần(?=\s)/i,()=>{days=[6,0];});
+  take(/\s(?:từ\s)?(?:thứ\s*|t)([2-7])\s*(?:đến|tới|-|–)\s*(?:thứ\s*|t)?([2-7]|cn|chủ nhật)(?=\s)/i,m=>{const a=+m[1]-1,b=/c/i.test(m[2])?7:+m[2]-1;days=[];for(let k=a;k<=b;k++)days.push(k%7);});
+  const DW='(?:[2-7]|hai|ba|tư|năm|sáu|bảy)';
+  let more=true;
+  while(more){
+    more=take(new RegExp('\\s(?:vào\\s)?(?:các\\s)?thứ\\s*('+DW+')((?:(?:\\s*(?:,|và|&|/)\\s*|\\s+)(?:thứ\\s*)?'+DW+'(?=[\\s,]))*)(?=[\\s,])','i'),m=>{
+      days.push(wnum(m[1]));(m[2].match(new RegExp(DW,'gi'))||[]).forEach(w=>days.push(wnum(w)));})
+    ||take(/\s(t[2-7])(?=[\s,])/i,m=>{days.push(wnum(m[1]));})
+    ||take(/\s(cn|chủ nhật)(?=[\s,])/i,()=>{days.push(0);});
+  }
+  x=x.replace(/\s,\s/g,' ');
+  days=[...new Set(days.filter(k=>k!=null))];
+  if(freq==='monthly')take(/\sngày\s(\d{1,2})(?=\s)/i,m=>{dom=+m[1];});
+  if(days.length>1&&!freq)freq='weekly';
+  if(days.length&&freq==='daily'&&days.length<7)freq='weekly';
+  if(days.length===1&&!freq){const k=days[0];let n=(k-parseD(td).getDay()+7)%7;if(n===0)n=7;date=addD(td,n);}
   // ngày tương đối
   take(/\s(ngày mốt|mốt)(?=\s)/i,()=>{date=addD(td,2);})||
   take(/\s(ngày mai)(?=\s)/i,()=>{date=addD(td,1);})||
   take(/\s(mai)(?=\s)/,()=>{date=addD(td,1);})||            // "mai" viết thường = ngày mai ("Mai" viết hoa giữa câu là tên người)
   take(/^\s(Mai)(?=\s)/,()=>{date=addD(td,1);})||
   take(/\s(hôm nay)(?=\s)/i,()=>{date=td;});
-  // thứ trong tuần → lần tới gần nhất
-  take(/\s(?:(?:vào\s)?(thứ\s*(?:[2-7]|hai|ba|tư|năm|sáu|bảy))|(t[2-7])|(cn|chủ nhật))(?=\s)/i,m=>{
-    const w=(m[1]||m[2]||m[3]).toLowerCase();
-    const map={hai:1,ba:2,'tư':3,'năm':4,'sáu':5,'bảy':6};
-    let k=/cn|chủ/.test(w)?0:(/\d/.test(w)?(+w.match(/\d/)[0]-1):map[w.replace(/thứ\s*/,'')]);
-    let n=(k-parseD(td).getDay()+7)%7;if(n===0)n=7;date=addD(td,n);});
   // ngày cụ thể 15/12 hoặc 15/12/2026
   take(/\s(?:ngày\s)?(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?(?=\s)/,m=>{
     const d=+m[1],mo=+m[2];if(d<1||d>31||mo<1||mo>12)return;
@@ -878,13 +959,25 @@ function parseQuick(s){
   // giờ sau buổi: "3h chiều", "chiều 3h"
   if(!pod)take(/\s(sáng|trưa|chiều|tối)(?=\s)/i,m=>{pod=m[1].toLowerCase();});
   if(start&&pod){let h=+start.slice(0,2);if((pod==='chiều'||pod==='tối')&&h<12)h+=12;if(pod==='trưa'&&h<5)h+=12;start=pad(h)+start.slice(2);}
-  let title=x.replace(/\s+/g,' ').trim();
+  let title=x.replace(/\s+/g,' ').replace(/^[,\s]+|[,\s]+$/g,'').trim();
   title=title.charAt(0).toUpperCase()+title.slice(1);
-  return {title,start,dur:dur||60,date,big};
+  let rep=null;
+  if(freq){
+    if(freq==='weekly'&&!days.length)days=[parseD(date).getDay()];
+    rep={freq,days:freq==='weekly'?days:null,dom:freq==='monthly'?(dom||parseD(date).getDate()):null,md:freq==='yearly'?date.slice(5):null};
+    if(date===cur&&cur===td&&start&&t2m(start)<=nowMin())date=addD(td,1); // giờ hôm nay đã qua thì bắt đầu từ mai
+    if(date===cur&&cur!==td)date=td>cur?td:cur;
+  }
+  return {title,start,dur:dur||60,date,big,rep};
 }
 function quickAdd(){
   const v=$('qaInput').value.trim();if(!v)return;
   const p=parseQuick(v);if(!p.title){toast('Chị gõ thêm tên việc nha');return;}
+  if(p.rep){
+    const r=Object.assign({id:uid(),title:p.title,start:p.start,dur:p.dur,cat:qaCat,big:p.big,note:'',remind:p.start?'10':'',from:p.date,created:Date.now()},p.rep);
+    putRep(r);$('qaInput').value='';
+    toast(`🔁 Đã tạo việc lặp: ${esc(r.title)}${r.start?' · '+r.start:''} · ${REPTXT(r)}`);return;
+  }
   const t={id:uid(),title:p.title,date:p.date,start:p.start,dur:p.dur,cat:qaCat,done:false,big:p.big,note:'',remind:p.start?'10':'',created:Date.now()};
   putTask(t);$('qaInput').value='';
   if(p.date!==cur)toast(`Đã thêm ${p.big?'⭐ ':''}vào ${fmtShort(p.date)}${p.start?' lúc '+p.start:''}`,'Xem',()=>setCur(p.date));
@@ -893,18 +986,21 @@ function quickAdd(){
 function scrollTo2(t){requestAnimationFrame(()=>{const w=$('tlwrap');if(w)w.scrollTo({top:Math.max(0,(t2m(t.start)-START_H*60-60)/60*HPX),behavior:'smooth'});});}
 
 // ---- modal ----
-let editId=null,fCat='work';
+let editId=null,fCat='work',fDaysSel=[];
 function newTask(date,start){openTask(null,{date:date||cur,start:start||''});}
 function clickTask(e,id){if(Date.now()-justDragged<350)return;openTask(id);}
 function openTask(id,preset){
-  editId=id;const t=id?L.tasks[id]:{title:'',date:preset.date,start:preset.start,dur:60,cat:qaCat,big:false,remind:'10',note:''};
+  editId=id;const t=id?getT(id):{title:'',date:preset.date,start:preset.start,dur:60,cat:qaCat,big:false,remind:'10',note:''};
   if(!t)return;
-  $('tmTitle').textContent=id?'Sửa việc':'Việc mới';
+  $('tmTitle').textContent=t.rep?'Sửa việc lặp lại':id?'Sửa việc':'Việc mới';
+  $('fRep').value=t.rep?t.freq:'';fDaysSel=t.rep&&t.days?t.days.slice():[];
   $('fTitle').value=t.title||'';setFDate(t.date||cur);setFStart(t.start||'');
   const ds=String(t.dur||60);if(![...$('fDur').options].some(o=>o.value===ds))$('fDur').insertAdjacentHTML('beforeend',`<option value="${ds}">${durTxt(+ds)}</option>`);
   $('fDur').value=ds;$('fBig').checked=!!t.big;$('fRemind').value=t.remind??'';$('fNote').value=t.note||'';
   fCat=t.cat||'work';renderFCats();
   $('fDel').style.display=id?'':'none';$('fTmr').style.display=id?'':'none';
+  $('fDel').textContent=t.rep?'Bỏ ngày này':'Xoá';$('fDelAll').style.display=t.rep?'':'none';
+  updRepUI();
   updGcal();
   $('tm').classList.add('open');
   if(!id)setTimeout(()=>$('fTitle').focus(),60);
@@ -915,14 +1011,48 @@ function closeTask(){closeDP();$('tm').classList.remove('open');editId=null;}
 function readForm(){
   return {title:$('fTitle').value.trim(),date:$('fDate').value||cur,start:$('fStart').value||'',dur:+$('fDur').value||60,cat:fCat,big:$('fBig').checked,remind:$('fRemind').value,note:$('fNote').value.trim()};
 }
+function updRepUI(){
+  const f=$('fRep').value,el=$('fDays');
+  if(f==='weekly'&&!fDaysSel.length)fDaysSel=[parseD($('fDate').value||cur).getDay()];
+  el.classList.toggle('on',f==='weekly');
+  el.innerHTML=[1,2,3,4,5,6,0].map(k=>`<button type="button" class="${fDaysSel.includes(k)?'on':''}" onclick="toggleFDay(${k})">${k?'T'+(k+1):'CN'}</button>`).join('');
+  const cur0=editId&&isRepId(editId)?getT(editId):null;
+  $('fRepNote').textContent=f?('Bắt đầu từ ngày đã chọn ở trên'+(cur0?' · Sửa ở đây là sửa cho cả chuỗi':'')):'';
+}
+function toggleFDay(k){const i=fDaysSel.indexOf(k);if(i>=0){if(fDaysSel.length>1)fDaysSel.splice(i,1);}else fDaysSel.push(k);updRepUI();}
+function seriesFrom(f,freq){
+  return {title:f.title,start:f.start,dur:f.dur,cat:f.cat,big:f.big,remind:f.remind,note:f.note,freq,
+    days:freq==='weekly'?fDaysSel.slice():null,dom:freq==='monthly'?parseD(f.date).getDate():null,md:freq==='yearly'?f.date.slice(5):null};
+}
 function saveTask(){
   const f=readForm();if(!f.title){$('fTitle').focus();return;}
   if(f.start)f.start=m2t(clamp(t2m(f.start),0,1425));
-  const t=editId?Object.assign({},L.tasks[editId],f):Object.assign({id:uid(),done:false,created:Date.now()},f);
-  putTask(t);closeTask();
+  const freq=$('fRep').value;
+  if(editId&&isRepId(editId)){
+    const inst=getT(editId),r=L.repeats[inst.rid];
+    if(!freq){ // bỏ lặp: giữ lại đúng ngày này thành việc thường, xoá chuỗi
+      putTask(Object.assign({id:uid(),done:inst.done,created:Date.now()},f));removeRep(r.id);
+    }else{
+      Object.assign(r,seriesFrom(f,freq));
+      if(f.date<r.from)r.from=f.date;
+      putRep(r);toast('🔁 Đã cập nhật cả chuỗi: '+REPTXT(r));
+    }
+  }else if(freq){
+    if(editId){const old=L.tasks[editId];delete L.tasks[editId];LREF.child('tasks/'+editId).remove();if(old&&old.done)f.date=addD(f.date,1);}
+    const r=Object.assign({id:uid(),from:f.date,created:Date.now()},seriesFrom(f,freq));
+    putRep(r);toast('🔁 Đã tạo việc lặp: '+REPTXT(r));
+  }else{
+    const t=editId?Object.assign({},L.tasks[editId],f):Object.assign({id:uid(),done:false,created:Date.now()},f);
+    putTask(t);
+  }
+  closeTask();
 }
 function deleteFromModal(){const id=editId;closeTask();removeTask(id);}
-function moveTomorrowFromModal(){const t=L.tasks[editId];if(!t)return;t.date=addD(t.date<todayS()?todayS():t.date,1);putTask(t);closeTask();toast('Đã dời sang '+fmtShort(t.date));}
+function deleteSeries(){const i=getT(editId);closeTask();if(i&&i.rid)removeRep(i.rid);}
+function moveTomorrowFromModal(){
+  const t=getT(editId);if(!t)return;const nd=addD(t.date<todayS()?todayS():t.date,1);
+  if(t.rep)detach(t,{date:nd});else{t.date=nd;putTask(t);}
+  closeTask();toast('Đã dời sang '+fmtShort(nd));}
 function gcalLink(t){
   const d=t.date.replace(/-/g,'');let dates;
   if(t.start){const s=t2m(t.start),e=s+(t.dur||60);const ed=e>=1440?addD(t.date,1).replace(/-/g,''):d;
@@ -1067,9 +1197,10 @@ function pu(){
   const d=drag;drag=null;
   if(!d.started)return;
   justDragged=Date.now();endDragUI(d);
-  const old=L.tasks[d.id];if(!old){renderAll();return;}
+  const old=getT(d.id);if(!old){renderAll();return;}
   const t=Object.assign({},old);
-  if(d.kind==='resize'){if(d.newDur&&d.newDur!==old.dur){t.dur=d.newDur;putTask(t);}else renderAll();return;}
+  if(d.kind==='resize'){
+    if(d.newDur&&d.newDur!==old.dur){if(old.rep){const r=L.repeats[old.rid];r.dur=d.newDur;putRep(r);toast('🔁 Đã đổi thời lượng cho cả chuỗi');}else{t.dur=d.newDur;putTask(t);}}else renderAll();return;}
   const tg=d.target;
   if(!tg){renderAll();return;}
   if(tg.kind==='timeline'){t.date=tg.date;t.start=m2t(tg.start);t.dur=t.dur||60;if(t.remind==null||t.remind==='')t.remind='10';}
@@ -1077,8 +1208,9 @@ function pu(){
   else if(tg.kind==='day'){t.date=tg.date;}
   const moved=t.date!==old.date;
   if(t.date===old.date&&t.start===old.start){renderAll();return;}
-  putTask(t);
-  if(moved)toast(`Đã dời “${esc(t.title)}” sang ${fmtShort(t.date)}`,'Hoàn tác',()=>putTask(old));
+  if(old.rep){detach(old,{date:t.date,start:t.start,dur:t.dur,remind:t.remind});toast(`Đã dời riêng ngày ${fmtShort(old.date)} của việc lặp “${esc(t.title)}”`);}
+  else{putTask(t);
+  if(moved)toast(`Đã dời “${esc(t.title)}” sang ${fmtShort(t.date)}`,'Hoàn tác',()=>putTask(old));}
   if(pendingRender){pendingRender=false;renderAll();}
 }
 function pcan(){
@@ -1226,7 +1358,7 @@ function showAlert(t){
   box.innerHTML=`<small>🔔 Nhắc việc · ${whenTxt(t)}</small><b>${cat(t).e} ${esc(t.title)}</b>${t.note?`<small>${esc(t.note.slice(0,90))}</small>`:''}
     <div class="mact"><button class="btn sm" data-a="done">✓ Xong rồi</button><button class="btn sm ghost" data-a="open">Mở</button><div class="sp"></div><button class="btn sm ghost" data-a="x">Đóng</button></div>`;
   box.onclick=e=>{const a=e.target.dataset.a;if(!a)return;
-    if(a==='done'){const x=L.tasks[t.id];if(x){x.done=true;x.doneAt=Date.now();putTask(x);}}
+    if(a==='done'){const x=getT(t.id);if(x&&!x.done)toggleDone({stopPropagation(){}},t.id);}
     if(a==='open')openTask(t.id);
     box.remove();};
   $('alerts').prepend(box);
