@@ -105,14 +105,16 @@ a{color:inherit}
 @keyframes shake{0%,100%{transform:none}20%{transform:translateX(-4px)}40%{transform:translateX(4px)}60%{transform:translateX(-3px)}80%{transform:translateX(2px)}}
 
 /* ---------- dải ngày ---------- */
-.strip{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-bottom:12px}
-.sd{background:rgba(255,255,255,.75);border:1px solid var(--line);border-radius:14px;padding:7px 2px;text-align:center;cursor:pointer;transition:.15s}
-.sd b{display:block;font-size:11px;color:var(--ink3);font-weight:600}
-.sd span{display:block;font-size:16px;font-weight:700;margin:1px 0}
-.sd i{display:block;font-style:normal;font-size:10.5px;color:var(--ink3);min-height:14px}
+.strip{display:flex;justify-content:center;gap:5px;margin:0 auto 12px;max-width:520px}
+.sd{flex:1;max-width:68px;background:rgba(255,255,255,.75);border:1px solid var(--line);border-radius:12px;padding:4px 2px 5px;text-align:center;cursor:pointer;transition:.15s;line-height:1.2}
+.sd b{display:block;font-size:10px;color:var(--ink3);font-weight:600}
+.sd span{display:block;font-size:14px;font-weight:700}
+.sd em{display:block;font-style:normal;font-size:9.5px;color:var(--ink3)}
+.sd em.lh{color:var(--accent);font-weight:700}
+.sd i{display:block;font-style:normal;font-size:9.5px;color:var(--ink2);min-height:11px;margin-top:1px}
 .sd.today span{color:var(--accent)}
 .sd.on{background:linear-gradient(135deg,var(--accent),var(--accent2));border-color:transparent}
-.sd.on b,.sd.on span,.sd.on i{color:#fff}
+.sd.on b,.sd.on span,.sd.on i,.sd.on em{color:#fff}
 .sd.has-od i{color:var(--red)}
 .sd.on.has-od i{color:#fff}
 
@@ -222,6 +224,8 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
 .chip{font-size:10.5px;padding:2px 5px;border-radius:6px;background:var(--bg);color:var(--ink);border-left:2.5px solid var(--c);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .chip.done{text-decoration:line-through;opacity:.5}
 .chip.over{background:var(--redbg);border-left-color:var(--red)}
+.ml{font-size:10px;font-weight:500;color:var(--ink3)}
+.ml.lh{color:var(--accent);font-weight:700}
 .more{font-size:10.5px;color:var(--ink3);padding-left:4px}
 @media(max-width:600px){
   .mc{min-height:62px;padding:4px 3px}
@@ -296,7 +300,6 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
   .modesw a,.modesw span{padding:6px 9px;font-size:12px}
   .wrap{padding:12px}
   .nav h2{font-size:16.5px}
-  .sd span{font-size:15px}
   #alerts{right:12px;left:12px;width:auto}
 }
 </style>
@@ -450,6 +453,27 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
 <div id="toasts"></div>
 
 <script>
+// ===== Âm lịch Việt Nam (thuật toán Hồ Ngọc Đức, múi giờ +7) =====
+const LUNAR=(()=>{const I=Math.floor,PI=Math.PI;
+function jd(d,m,y){const a=I((14-m)/12),yy=y+4800-a,mm=m+12*a-3;let j=d+I((153*mm+2)/5)+365*yy+I(yy/4)-I(yy/100)+I(yy/400)-32045;if(j<2299161)j=d+I((153*mm+2)/5)+365*yy+I(yy/4)-32083;return j;}
+function nm(k){const T=k/1236.85,T2=T*T,T3=T2*T,dr=PI/180;let J=2415020.75933+29.53058868*k+0.0001178*T2-0.000000155*T3;J+=0.00033*Math.sin((166.56+132.87*T-0.009173*T2)*dr);
+const M=359.2242+29.10535608*k-0.0000333*T2-0.00000347*T3,Mp=306.0253+385.81691806*k+0.0107306*T2+0.00001236*T3,F=21.2964+390.67050646*k-0.0016528*T2-0.00000239*T3;
+let C=(0.1734-0.000393*T)*Math.sin(M*dr)+0.0021*Math.sin(2*dr*M);C-=0.4068*Math.sin(Mp*dr)+0.0161*Math.sin(dr*2*Mp);C-=0.0004*Math.sin(dr*3*Mp);
+C+=0.0104*Math.sin(dr*2*F)-0.0051*Math.sin(dr*(M+Mp));C-=0.0074*Math.sin(dr*(M-Mp))+0.0004*Math.sin(dr*(2*F+M));C-=0.0004*Math.sin(dr*(2*F-M))-0.0006*Math.sin(dr*(2*F+Mp));
+C+=0.0010*Math.sin(dr*(2*F-Mp))+0.0005*Math.sin(dr*(2*Mp+M));const dt=T<-11?0.001+0.000839*T+0.0002261*T2-0.00000845*T3-0.000000081*T*T3:-0.000278+0.000265*T+0.000262*T2;return J+C-dt;}
+const TZ=7,nmd=k=>I(nm(k)+0.5+TZ/24);
+function sl(j){const T=(j-2451545)/36525,T2=T*T,dr=PI/180,M=357.5291+35999.0503*T-0.0001559*T2-0.00000048*T*T2,L0=280.46645+36000.76983*T+0.0003032*T2;
+let D=(1.9146-0.004817*T-0.000014*T2)*Math.sin(dr*M);D+=(0.019993-0.000101*T)*Math.sin(dr*2*M)+0.00029*Math.sin(dr*3*M);let L=(L0+D)*dr;return L-PI*2*I(L/(PI*2));}
+const gsl=d=>I(sl(d-0.5-TZ/24)/PI*6);
+function m11(y){const k=I((jd(31,12,y)-2415021)/29.530588853);let n=nmd(k);if(gsl(n)>=9)n=nmd(k-1);return n;}
+function leapOff(a){const k=I((a-2415021.076998695)/29.530588853+0.5);let last,i=1,arc=gsl(nmd(k+i));do{last=arc;i++;arc=gsl(nmd(k+i));}while(arc!=last&&i<14);return i-1;}
+const cache={};
+function conv(d,m,y){const key=y*400+m*32+d;if(cache[key])return cache[key];const dn=jd(d,m,y),k=I((dn-2415021.076998695)/29.530588853);let ms=nmd(k+1);if(ms>dn)ms=nmd(k);
+let a=m11(y),b=a,ly;if(a>=ms){ly=y;a=m11(y-1);}else{ly=y+1;b=m11(y+1);}const ld=dn-ms+1,diff=I((ms-a)/29);let leap=0,lm=diff+11;
+if(b-a>365){const lo=leapOff(a);if(diff>=lo){lm=diff+10;if(diff==lo)leap=1;}}if(lm>12)lm-=12;if(lm>=11&&diff<4)ly-=1;return cache[key]={d:ld,m:lm,y:ly,leap};}
+const CAN=['Canh','Tân','Nhâm','Quý','Giáp','Ất','Bính','Đinh','Mậu','Kỷ'],CHI=['Thân','Dậu','Tuất','Hợi','Tý','Sửu','Dần','Mão','Thìn','Tỵ','Ngọ','Mùi'];
+return {conv,yearName:y=>CAN[y%10]+' '+CHI[y%12]};})();
+
 // ================= CẤU HÌNH =================
 const PIN='142857'; // dùng chung mật khẩu với Selami Tài chính
 firebase.initializeApp({databaseURL:"https://selami-money-default-rtdb.asia-southeast1.firebasedatabase.app"});
@@ -488,6 +512,9 @@ const uid=()=>'t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const cat=t=>CATS[t.cat]||CATS.me;
 const cvar=t=>`--c:${cat(t).c};--bg:${cat(t).bg}`;
 const durTxt=d=>d<60?`${d} phút`:(d%60?`${Math.floor(d/60)}h${pad(d%60)}`:`${d/60} tiếng`);
+const lun=ds=>{const d=parseD(ds);return LUNAR.conv(d.getDate(),d.getMonth()+1,d.getFullYear());};
+const lunShort=l=>l.d===1?`1/${l.m}${l.leap?'n':''}`:String(l.d);
+const lunLong=ds=>{const l=lun(ds);return `${l.d===15?'Rằm':l.d<=10?'Mùng '+l.d:l.d} tháng ${l.m}${l.leap?' nhuận':''} năm ${LUNAR.yearName(l.y)}`;};
 const daysBetween=(a,b)=>Math.round((parseD(b)-parseD(a))/864e5);
 
 // ================= TRẠNG THÁI =================
@@ -601,9 +628,9 @@ function renderNav(){
   if(view==='week'){const ws=weekStart(cur),we=addD(ws,6),a=parseD(ws),b=parseD(we);
     h=a.getMonth()===b.getMonth()?`${a.getDate()} – ${b.getDate()} tháng ${b.getMonth()+1}`:`${a.getDate()}/${a.getMonth()+1} – ${b.getDate()}/${b.getMonth()+1}`;
     h+=`<small>${ws<=todayS()&&todayS()<=we?'Tuần này':'Năm '+b.getFullYear()}</small>`;}
-  else if(view==='month'){const d=parseD(cur);h=`Tháng ${d.getMonth()+1}, ${d.getFullYear()}`;}
+  else if(view==='month'){const d=parseD(cur);h=`Tháng ${d.getMonth()+1}, ${d.getFullYear()}<small>Năm ${LUNAR.yearName(lun(cur).y)}</small>`;}
   else{const dd=daysBetween(todayS(),cur);const rel=dd===0?'Hôm nay':dd===1?'Ngày mai':dd===-1?'Hôm qua':dd>0?`${dd} ngày nữa`:`${-dd} ngày trước`;
-    h=`${fmtLong(cur)}<small>${rel}</small>`;}
+    h=`${fmtLong(cur)}<small>${rel} · ${lun(cur).d}/${lun(cur).m}${lun(cur).leap?' nhuận':''} âm lịch</small>`;}
   $('navTitle').innerHTML=h;
 }
 function renderOverdue(){
@@ -631,7 +658,8 @@ function renderStrip(){
     const ds=addD(ws,i),d=parseD(ds),ts=tasksOn(ds),done=ts.filter(t=>t.done).length,od=ts.some(isOver);
     const j=L.journal[ds],mood=j&&j.mood?MOODS.find(m=>m.v===j.mood)?.e:'';
     const info=view==='journal'?(mood||(j?'✍️':'')):(ts.length?`${done}/${ts.length}`:'');
-    h+=`<div class="sd ${ds===cur?'on':''} ${ds===td?'today':''} ${od?'has-od':''}" data-drop="day" data-date="${ds}" onclick="setCur('${ds}')"><b>${WD[d.getDay()]}</b><span>${d.getDate()}</span><i>${info}</i></div>`;
+    const lu=lun(ds);
+    h+=`<div class="sd ${ds===cur?'on':''} ${ds===td?'today':''} ${od?'has-od':''}" data-drop="day" data-date="${ds}" onclick="setCur('${ds}')"><b>${WD[d.getDay()]}</b><span>${d.getDate()}</span><em class="${lu.d===1||lu.d===15?'lh':''}">${lunShort(lu)}</em><i>${info}</i></div>`;
   }
   el.innerHTML=h;
 }
@@ -737,7 +765,7 @@ function renderMonth(){
     for(let i=0;i<7;i++){
       const dd=parseD(ds),ts=tasksOn(ds),j=L.journal[ds],mood=j&&j.mood?MOODS.find(m=>m.v===j.mood)?.e:'';
       h+=`<div class="mc ${dd.getMonth()!==mo?'dim':''} ${ds===td?'today':''}" data-drop="day" data-date="${ds}" onclick="goDay('${ds}')">
-        <div class="mh"><span>${dd.getDate()}</span><small>${mood}</small></div>
+        <div class="mh"><span>${dd.getDate()}</span><small class="ml ${lun(ds).d===1||lun(ds).d===15?'lh':''}">${mood||lunShort(lun(ds))}</small></div>
         ${ts.slice(0,3).map(t=>`<div class="chip ${t.done?'done':''} ${isOver(t)?'over':''}" data-id="${t.id}" style="${cvar(t)}" onpointerdown="pd(event,'${t.id}','card')" onclick="event.stopPropagation();clickTask(event,'${t.id}')">${t.big?'⭐':''}${t.start?t.start+' ':''}${esc(t.title)}</div>`).join('')}
         ${ts.length>3?`<div class="more">+${ts.length-3}</div>`:''}</div>`;
       ds=addD(ds,1);
