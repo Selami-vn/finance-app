@@ -1,0 +1,12 @@
+{
+  "name": "Selami",
+  "short_name": "Selami",
+  "start_url": "/life.html",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#fff8f3",
+  "theme_color": "#fff6f1",
+  "icons": [
+    { "src": "/logo.png", "sizes": "1024x1024", "type": "image/png", "purpose": "any" }
+  ]
+}

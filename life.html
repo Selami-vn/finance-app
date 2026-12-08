@@ -6,6 +6,7 @@
 <title>Selami · Cuộc sống</title>
 <link rel="icon" type="image/png" href="logo.png">
 <link rel="apple-touch-icon" href="logo.png">
+<link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="mobile-web-app-capable" content="yes">
@@ -282,6 +283,40 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
 .tgl input{width:18px;height:18px;accent-color:var(--accent)}
 .mact{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
 .mact .sp{flex:1}
+.modal{position:relative}
+.pickbtn{display:flex;align-items:center;gap:6px;text-align:left;cursor:pointer;white-space:nowrap;overflow:hidden;font-weight:600}
+.pickbtn small{color:var(--ink3);font-size:11px;font-weight:500}
+.pickbtn.empty{color:var(--ink3);font-weight:500}
+#picker{position:fixed;z-index:440;width:300px;background:#fff;border-radius:22px;border:1px solid var(--line);box-shadow:0 18px 44px rgba(80,50,100,.22);padding:12px;display:none}
+#picker.open{display:block;animation:up .18s ease}
+.dph{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.dph b{font-size:14.5px}
+.dph button{width:32px;height:32px;border-radius:50%;background:var(--acbg);color:var(--accent);font-size:17px;font-weight:700}
+.dpg{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
+.dpw{font-size:10.5px;font-weight:700;color:var(--ink3);padding:4px 0}
+.dpd{height:38px;border-radius:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;transition:.12s}
+.dpd span{font-size:13.5px;font-weight:600}
+.dpd small{font-size:8.5px;color:var(--ink3)}
+.dpd small.lh{color:var(--accent);font-weight:700}
+.dpd:hover{background:var(--acbg)}
+.dpd.dim{opacity:.35}
+.dpd.td{box-shadow:inset 0 0 0 1.5px #f5b9cc}
+.dpd.td span{color:var(--accent)}
+.dpd.on{background:linear-gradient(135deg,var(--accent),var(--accent2));box-shadow:0 4px 12px rgba(236,106,142,.3)}
+.dpd.on span,.dpd.on small{color:#fff}
+.dpq{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.dpq button{padding:6px 11px;border-radius:999px;background:#fff6f8;border:1px solid #f9d6e1;color:var(--accent);font-weight:600;font-size:12px}
+.tpg{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;max-height:236px;overflow-y:auto;padding:2px}
+.tpg button{padding:8px 0;border-radius:12px;background:#fbf6f9;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+.tpg button:hover{background:var(--acbg)}
+.tpg button.full{color:var(--ink)}
+.tpg button.q{color:var(--ink3);font-weight:500}
+.tpg button.on{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff}
+.steps{display:grid;gap:8px;margin:6px 0 12px;counter-reset:st}
+.steps div{display:flex;gap:10px;align-items:flex-start;background:#fff8f3;border-radius:12px;padding:10px 12px;font-size:13.5px;line-height:1.5}
+.steps div::before{counter-increment:st;content:counter(st);flex-shrink:0;width:22px;height:22px;border-radius:50%;background:var(--accent);color:#fff;font-weight:700;font-size:12px;display:grid;place-items:center;margin-top:1px}
+.nmnote{font-size:12.5px;color:var(--ink2);line-height:1.6;margin-bottom:12px}
+.nmok{background:var(--greenbg);color:#1a7f59;border-radius:12px;padding:10px 12px;font-weight:600;margin-bottom:12px}
 
 /* ---------- toast + nhắc ---------- */
 #toasts{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:600;display:grid;gap:8px;width:max-content;max-width:calc(100vw - 24px)}
@@ -326,7 +361,7 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
   <div class="hdin">
     <div class="brand"><img src="logo.png" alt=""><div><b>Selami<em> <span>·</span> Cuộc sống</em></b><small id="hdate"></small></div></div>
     <div class="sp"></div>
-    <button class="ib" id="bellBtn" onclick="askNotify()" title="Bật thông báo nhắc việc" style="display:none">🔔</button>
+    <button class="ib" id="bellBtn" onclick="openNotif()" title="Thông báo" style="display:none">🔕</button>
     <div class="modesw"><a href="index.html">Tài chính</a><span class="on">Cuộc sống</span></div>
     <button class="ib" onclick="lockApp()" title="Khoá"><img src="logo.png" alt=""></button>
   </div>
@@ -353,11 +388,11 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
   <!-- ===== NGÀY ===== -->
   <section class="view on" id="v-day">
     <div class="qa">
-      <input id="qaInput" placeholder="Thêm việc… vd: Họp khách 14h 1 tiếng" onkeydown="if(event.key==='Enter')quickAdd()">
+      <input id="qaInput" placeholder="Thêm việc… vd: quan trọng mai 9h họp chị Oanh" onkeydown="if(event.key==='Enter')quickAdd()">
       <button class="btn sm" onclick="quickAdd()">＋ Thêm</button>
     </div>
     <div class="qcats" id="qaCats"></div>
-    <div class="hint">Mẹo: gõ giờ như <b>9h</b>, <b>14:30</b>, thời lượng như <b>30p</b>, <b>1 tiếng</b>, thêm chữ <b>ngày mai</b> để xếp sang mai. Không có giờ thì việc nằm ở "Chưa xếp giờ", kéo vào lịch là xong.</div>
+    <div class="hint">Gõ tự nhiên là được, vd: <b>quan trọng mai 9h họp chị Oanh</b> · <b>thứ 6 3h chiều gọi khách 30p</b> · <b>15/12 sinh nhật mẹ</b>. Hiểu được: <b>quan trọng</b> (gắn ⭐), <b>mai, mốt, thứ 2…CN, 15/12</b>, giờ <b>9h, 14:30, 3h chiều</b>, thời lượng <b>30p, 1 tiếng</b>. Không có giờ thì việc nằm ở "Chưa xếp giờ".</div>
 
     <div class="dgrid">
       <div class="card" id="progC"></div>
@@ -424,8 +459,8 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
     <div class="fld"><input class="inp" id="fTitle" placeholder="Tên việc / cuộc hẹn" onkeydown="if(event.key==='Enter')saveTask()"></div>
     <div class="fld"><label>Nhóm</label><div class="qcats" id="fCats" style="margin:0"></div></div>
     <div class="fld row3">
-      <div><label>Ngày</label><input class="inp" type="date" id="fDate"></div>
-      <div><label>Giờ bắt đầu</label><input class="inp" type="time" id="fStart" step="900"></div>
+      <div><label>Ngày</label><input type="hidden" id="fDate"><button type="button" class="inp pickbtn" id="fDateBtn" onclick="openDP('date',this)"></button></div>
+      <div><label>Giờ bắt đầu</label><input type="hidden" id="fStart"><button type="button" class="inp pickbtn" id="fStartBtn" onclick="openDP('time',this)"></button></div>
       <div><label>Thời lượng</label>
         <select class="inp" id="fDur">
           <option value="15">15 phút</option><option value="30">30 phút</option><option value="45">45 phút</option>
@@ -450,6 +485,14 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
   </div>
 </div>
 
+<div class="mbg" id="nm" onclick="if(event.target===this)closeNotif()">
+  <div class="modal">
+    <h3><span>🔔 Thông báo ra điện thoại</span><button onclick="closeNotif()" aria-label="Đóng">×</button></h3>
+    <div id="nmBody"></div>
+  </div>
+</div>
+
+<div id="picker" onclick="event.stopPropagation()"></div>
 <div id="alerts"></div>
 <div id="toasts"></div>
 
@@ -530,7 +573,7 @@ function checkPw(){
   if(v===PIN){sessionStorage.setItem('selami_auth','1');unlock();}
   else{$('pwErr').textContent='Mật khẩu không đúng';$('pwInput').value='';setTimeout(()=>$('pwErr').textContent='',2000);}
 }
-function unlock(){$('pw').style.display='none';startSync();initAutoLock();}
+function unlock(){$('pw').style.display='none';startSync();initAutoLock();initPush();}
 function lockApp(){sessionStorage.removeItem('selami_auth');location.reload();}
 let _lockT=null;
 function initAutoLock(){
@@ -622,7 +665,6 @@ function renderAll(){
   if(view==='journal'){renderMoods();renderJDone();renderJList();$('jTitle').textContent='Trang nhật ký · '+fmtLong(cur);}
   const n=overdueList().length;
   document.title=(n?`(${n}) `:'')+'Selami · Cuộc sống';
-  $('bellBtn').style.display=('Notification' in window&&Notification.permission==='default')?'grid':'none';
 }
 function renderNav(){
   let h;
@@ -794,27 +836,58 @@ function moveAllOverdue(){
   list.forEach(t=>{t.date=td;if(t.start&&t2m(t.start)+(t.dur||60)<=nm)t.start='';putTask(t,true);});
   renderAll();toast(`Đã dời ${list.length} việc sang hôm nay (việc đã quá giờ được đưa vào "Chưa xếp giờ")`);
 }
+// Đọc câu gõ tự nhiên: "quan trọng mai 9h họp chị Oanh", "chiều thứ 6 3h gọi khách 30p", "15/12 sinh nhật mẹ"
 function parseQuick(s){
-  let x=' '+s.trim()+' ',start='',dur=null,date=cur;
+  let x=' '+s.trim().replace(/\s+/g,' ')+' ',start='',dur=null,date=cur,big=false,pod='';
+  const td=todayS();
   const take=(re,fn)=>{const m=x.match(re);if(m){fn(m);x=x.replace(m[0],' ');return true;}return false;};
-  take(/\s(ngày mai)(?=\s)/i,()=>{date=addD(todayS(),1);});
-  take(/\s(hôm nay)(?=\s)/i,()=>{date=todayS();});
+  // quan trọng
+  take(/\s(quan trọng|qtrong|qt|⭐|!+)(?=\s)/i,()=>{big=true;});
+  // buổi (+ mai/nay đi kèm)
+  take(/\s(sáng|trưa|chiều|tối)(?:\s+(mai|nay|hôm nay|ngày mai))?(?=\s)/i,m=>{pod=m[1].toLowerCase();if(m[2]&&/mai/i.test(m[2]))date=addD(td,1);if(m[2]&&/nay/i.test(m[2]))date=td;});
+  // ngày tương đối
+  take(/\s(ngày mốt|mốt)(?=\s)/i,()=>{date=addD(td,2);})||
+  take(/\s(ngày mai)(?=\s)/i,()=>{date=addD(td,1);})||
+  take(/\s(mai)(?=\s)/,()=>{date=addD(td,1);})||            // "mai" viết thường = ngày mai ("Mai" viết hoa giữa câu là tên người)
+  take(/^\s(Mai)(?=\s)/,()=>{date=addD(td,1);})||
+  take(/\s(hôm nay)(?=\s)/i,()=>{date=td;});
+  // thứ trong tuần → lần tới gần nhất
+  take(/\s(?:(?:vào\s)?(thứ\s*(?:[2-7]|hai|ba|tư|năm|sáu|bảy))|(t[2-7])|(cn|chủ nhật))(?=\s)/i,m=>{
+    const w=(m[1]||m[2]||m[3]).toLowerCase();
+    const map={hai:1,ba:2,'tư':3,'năm':4,'sáu':5,'bảy':6};
+    let k=/cn|chủ/.test(w)?0:(/\d/.test(w)?(+w.match(/\d/)[0]-1):map[w.replace(/thứ\s*/,'')]);
+    let n=(k-parseD(td).getDay()+7)%7;if(n===0)n=7;date=addD(td,n);});
+  // ngày cụ thể 15/12 hoặc 15/12/2026
+  take(/\s(?:ngày\s)?(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?(?=\s)/,m=>{
+    const d=+m[1],mo=+m[2];if(d<1||d>31||mo<1||mo>12)return;
+    let y=m[3]?(+m[3]<100?2000+(+m[3]):+m[3]):parseD(td).getFullYear();
+    let ds=`${y}-${pad(mo)}-${pad(d)}`;if(!m[3]&&ds<td)ds=`${y+1}-${pad(mo)}-${pad(d)}`;date=ds;});
+  take(/\s(lúc|vào lúc)(?=\s)/i,()=>{});
+  // thời lượng
   take(/\s(\d+)\s*(p|ph|phút)(?=\s)/i,m=>{dur=+m[1];});
   take(/\s(\d+(?:[.,]\d+)?)\s*(tiếng|giờ)(?=\s)/i,m=>{dur=Math.round(parseFloat(m[1].replace(',','.'))*60);});
+  // giờ
   const tm=[...x.matchAll(/\s(\d{1,2})(?:h|:)(\d{2})?(?=\s)/gi)];
   for(const m of tm){
     const h=+m[1],mi=+(m[2]||0);
-    if(!start&&h<24&&mi<60&&!(h<=4&&!m[2]&&!dur&&tm.length>1)){if(h<=4&&!m[2]&&tm.length===1&&!dur){dur=h*60;}else start=`${pad(h)}:${pad(mi)}`;x=x.replace(m[0],' ');}
-    else if(!dur&&!m[2]&&h<=8){dur=h*60;x=x.replace(m[0],' ');}
+    if(!start&&h<24&&mi<60&&!(h<=4&&!m[2]&&tm.length>1&&!pod)){
+      if(h<=4&&!m[2]&&tm.length===1&&!dur&&!pod)dur=h*60;else start=`${pad(h)}:${pad(mi)}`;
+      x=x.replace(m[0],' ');
+    }else if(!dur&&!m[2]&&h<=8){dur=h*60;x=x.replace(m[0],' ');}
   }
-  return {title:x.replace(/\s+/g,' ').trim(),start,dur:dur||60,date};
+  // giờ sau buổi: "3h chiều", "chiều 3h"
+  if(!pod)take(/\s(sáng|trưa|chiều|tối)(?=\s)/i,m=>{pod=m[1].toLowerCase();});
+  if(start&&pod){let h=+start.slice(0,2);if((pod==='chiều'||pod==='tối')&&h<12)h+=12;if(pod==='trưa'&&h<5)h+=12;start=pad(h)+start.slice(2);}
+  let title=x.replace(/\s+/g,' ').trim();
+  title=title.charAt(0).toUpperCase()+title.slice(1);
+  return {title,start,dur:dur||60,date,big};
 }
 function quickAdd(){
   const v=$('qaInput').value.trim();if(!v)return;
   const p=parseQuick(v);if(!p.title){toast('Chị gõ thêm tên việc nha');return;}
-  const t={id:uid(),title:p.title,date:p.date,start:p.start,dur:p.dur,cat:qaCat,done:false,big:false,note:'',remind:p.start?'10':'',created:Date.now()};
+  const t={id:uid(),title:p.title,date:p.date,start:p.start,dur:p.dur,cat:qaCat,done:false,big:p.big,note:'',remind:p.start?'10':'',created:Date.now()};
   putTask(t);$('qaInput').value='';
-  if(p.date!==cur)toast(`Đã thêm vào ${fmtShort(p.date)}`,'Xem',()=>setCur(p.date));
+  if(p.date!==cur)toast(`Đã thêm ${p.big?'⭐ ':''}vào ${fmtShort(p.date)}${p.start?' lúc '+p.start:''}`,'Xem',()=>setCur(p.date));
   else if(p.start)scrollTo2(t);
 }
 function scrollTo2(t){requestAnimationFrame(()=>{const w=$('tlwrap');if(w)w.scrollTo({top:Math.max(0,(t2m(t.start)-START_H*60-60)/60*HPX),behavior:'smooth'});});}
@@ -827,7 +900,7 @@ function openTask(id,preset){
   editId=id;const t=id?L.tasks[id]:{title:'',date:preset.date,start:preset.start,dur:60,cat:qaCat,big:false,remind:'10',note:''};
   if(!t)return;
   $('tmTitle').textContent=id?'Sửa việc':'Việc mới';
-  $('fTitle').value=t.title||'';$('fDate').value=t.date||cur;$('fStart').value=t.start||'';
+  $('fTitle').value=t.title||'';setFDate(t.date||cur);setFStart(t.start||'');
   const ds=String(t.dur||60);if(![...$('fDur').options].some(o=>o.value===ds))$('fDur').insertAdjacentHTML('beforeend',`<option value="${ds}">${durTxt(+ds)}</option>`);
   $('fDur').value=ds;$('fBig').checked=!!t.big;$('fRemind').value=t.remind??'';$('fNote').value=t.note||'';
   fCat=t.cat||'work';renderFCats();
@@ -838,7 +911,7 @@ function openTask(id,preset){
 }
 function renderFCats(){$('fCats').innerHTML=catChips(fCat,'setFCat');}
 function setFCat(k){fCat=k;renderFCats();}
-function closeTask(){$('tm').classList.remove('open');editId=null;}
+function closeTask(){closeDP();$('tm').classList.remove('open');editId=null;}
 function readForm(){
   return {title:$('fTitle').value.trim(),date:$('fDate').value||cur,start:$('fStart').value||'',dur:+$('fDur').value||60,cat:fCat,big:$('fBig').checked,remind:$('fRemind').value,note:$('fNote').value.trim()};
 }
@@ -858,7 +931,49 @@ function gcalLink(t){
   return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent(t.title)+'&dates='+dates+'&ctz=Asia/Ho_Chi_Minh&details='+encodeURIComponent(t.note||'');
 }
 function updGcal(){const f=readForm();$('fGcal').href=gcalLink(f);$('fGcal').style.display=f.title?'':'none';}
-['fTitle','fDate','fStart','fDur','fNote'].forEach(id=>$(id).addEventListener('input',updGcal));
+['fTitle','fDur','fNote'].forEach(id=>$(id).addEventListener('input',updGcal));
+
+// ---- bảng chọn ngày / giờ tự làm ----
+let dpMonth=null;
+function setFDate(v){$('fDate').value=v;const d=parseD(v),l=lun(v);$('fDateBtn').innerHTML=`${WD[d.getDay()]}, ${d.getDate()}/${d.getMonth()+1}/${d.getFullYear()} <small>· ${l.d}/${l.m} âm</small>`;updGcal();}
+function setFStart(v){$('fStart').value=v;const b=$('fStartBtn');b.textContent=v||'Chưa đặt giờ';b.classList.toggle('empty',!v);updGcal();}
+function openDP(kind,btn){
+  const p=$('picker');
+  if(p.classList.contains('open')&&p.dataset.kind===kind){closeDP();return;}
+  p.dataset.kind=kind;
+  if(kind==='date'){const d=parseD($('fDate').value||cur);dpMonth=new Date(d.getFullYear(),d.getMonth(),1);}
+  renderDP();
+  p.classList.add('open');
+  const r=btn.getBoundingClientRect(),ph=p.offsetHeight,pw=p.offsetWidth;
+  let top=r.bottom+6;if(top+ph>innerHeight-10)top=Math.max(10,r.top-ph-6);
+  p.style.top=top+'px';p.style.left=Math.max(10,Math.min(r.left,innerWidth-pw-10))+'px';
+  if(kind==='time'){const on=p.querySelector('.tpg .on')||p.querySelector('.tpg [data-t="08:00"]');if(on)on.parentElement.scrollTop=on.offsetTop-90;}
+}
+function closeDP(){$('picker').classList.remove('open');}
+function dpNav(n){dpMonth=new Date(dpMonth.getFullYear(),dpMonth.getMonth()+n,1);renderDP();}
+function pickDate(v){setFDate(v);closeDP();}
+function pickTime(v){setFStart(v);closeDP();}
+function renderDP(){
+  const p=$('picker');
+  if(p.dataset.kind==='date'){
+    const y=dpMonth.getFullYear(),m=dpMonth.getMonth(),sel=$('fDate').value,td=todayS(),last=ymd(new Date(y,m+1,0));
+    let h=`<div class="dph"><button onclick="dpNav(-1)" aria-label="Tháng trước">‹</button><b>Tháng ${m+1}, ${y}</b><button onclick="dpNav(1)" aria-label="Tháng sau">›</button></div><div class="dpg">`;
+    h+=['T2','T3','T4','T5','T6','T7','CN'].map(w=>`<div class="dpw">${w}</div>`).join('');
+    let ds=weekStart(ymd(dpMonth));
+    do{for(let i=0;i<7;i++){const d=parseD(ds),l=lun(ds);
+      h+=`<button class="dpd ${d.getMonth()!==m?'dim':''} ${ds===td?'td':''} ${ds===sel?'on':''}" onclick="pickDate('${ds}')"><span>${d.getDate()}</span><small class="${l.d===1||l.d===15?'lh':''}">${lunShort(l)}</small></button>`;
+      ds=addD(ds,1);}}while(ds<=last);
+    h+=`</div><div class="dpq"><button onclick="pickDate(todayS())">Hôm nay</button><button onclick="pickDate(addD(todayS(),1))">Ngày mai</button><button onclick="pickDate(addD(weekStart(todayS()),7))">Tuần sau</button></div>`;
+    p.innerHTML=h;
+  }else{
+    const sel=$('fStart').value;let h=`<div class="dph"><b>Chọn giờ</b><button onclick="pickTime('')" style="width:auto;padding:0 12px;border-radius:999px;font-size:12px">Bỏ giờ</button></div><div class="tpg">`;
+    for(let m=5*60;m<24*60;m+=15){const t=m2t(m);h+=`<button data-t="${t}" class="${t===sel?'on':''} ${m%60?'q':'full'}" onclick="pickTime('${t}')">${t}</button>`;}
+    p.innerHTML=h+'</div>';
+  }
+}
+document.querySelectorAll('.modal').forEach(m=>m.addEventListener('scroll',closeDP,{passive:true}));
+addEventListener('resize',closeDP);
+document.addEventListener('click',e=>{const p=$('picker');if(p.classList.contains('open')&&!e.target.closest('.pickbtn'))closeDP();});
 
 // ================= KÉO THẢ (chuột + cảm ứng) =================
 let drag=null,justDragged=0;
@@ -1003,7 +1118,7 @@ function tmrToTasks(){
   if(!lines.length){toast('Chị viết vài dòng ở mục “Ngày mai mình muốn” trước nha');return;}
   const nd=addD(cur,1),exist=new Set(tasksOn(nd).map(t=>t.title.toLowerCase()));let n=0;
   lines.forEach((s,i)=>{const p=parseQuick(s);if(!p.title||exist.has(p.title.toLowerCase()))return;
-    putTask({id:uid(),title:p.title,date:nd,start:p.start,dur:p.dur,cat:'me',done:false,big:false,note:'',remind:p.start?'10':'',created:Date.now()+i},true);n++;});
+    putTask({id:uid(),title:p.title,date:nd,start:p.start,dur:p.dur,cat:'me',done:false,big:p.big,note:'',remind:p.start?'10':'',created:Date.now()+i},true);n++;});
   renderAll();
   toast(n?`Đã thêm ${n} việc vào ${fmtShort(nd)} 🌱`:'Các việc này đã có sẵn ở ngày hôm sau rồi','Xem',()=>goDay(nd));
 }
@@ -1023,9 +1138,68 @@ function renderJList(){
 }
 
 // ================= NHẮC NHỞ =================
-function askNotify(){
-  if(!('Notification' in window)){toast('Trình duyệt này chưa hỗ trợ thông báo');return;}
-  Notification.requestPermission().then(p=>{renderAll();toast(p==='granted'?'Đã bật thông báo 🔔 (khi trang Selami đang mở)':'Chưa bật được thông báo');});
+const VAPID_PUB='BBCHLFlG3CdtOTq73U6yV4mBpq_v1r0uNlSxHS0y-USmoB539G8_Gx6Mywz_lybS2VqH7VUU2gPQUAPoFCTCmgg';
+const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const isStandalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const pushOK=('serviceWorker' in navigator)&&('PushManager' in window)&&('Notification' in window);
+let swReg=null,pushSub=null;
+async function initPush(){
+  if('serviceWorker' in navigator){
+    try{swReg=await navigator.serviceWorker.register('sw.js');if(swReg.pushManager)pushSub=await swReg.pushManager.getSubscription();}catch(e){console.warn('sw',e);}
+  }
+  if(pushSub)savePushSub();
+  updBell();
+}
+function updBell(){const b=$('bellBtn');b.style.display='grid';b.textContent=pushSub?'🔔':'🔕';b.title=pushSub?'Thông báo đang bật':'Bật thông báo ra điện thoại';}
+const b64u=s=>{const r=atob((s+'='.repeat((4-s.length%4)%4)).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from([...r].map(c=>c.charCodeAt(0)));};
+const subId=sub=>{let h=0;for(const c of sub.endpoint)h=(h*31+c.charCodeAt(0))|0;return 'd'+(h>>>0).toString(36);};
+function savePushSub(){const j=pushSub.toJSON();LREF.child('push/'+subId(pushSub)).set({sub:{endpoint:j.endpoint,keys:j.keys},ua:navigator.userAgent.slice(0,140),updated:Date.now()});}
+function openNotif(){renderNotif();$('nm').classList.add('open');}
+function closeNotif(){$('nm').classList.remove('open');}
+function renderNotif(){
+  let h;
+  const what=`<div class="nmnote">Selami sẽ gửi: <b>nhắc từng việc</b> theo mục “Nhắc nhở” khi chị tạo việc (mặc định trước 10 phút), và <b>8 giờ sáng</b> tóm tắt việc hôm nay + việc trễ hạn.</div>`;
+  if(isIOS&&!isStandalone){
+    h=`<div class="nmnote">Trên iPhone, Apple chỉ cho gửi thông báo khi Selami được thêm ra màn hình chính. Chị làm 1 lần thôi nha:</div>
+    <div class="steps"><div><span>Mở trang này bằng <b>Safari</b>, bấm nút <b>Chia sẻ</b> (ô vuông có mũi tên lên) ở dưới màn hình.</span></div>
+    <div><span>Kéo xuống chọn <b>“Thêm vào MH chính”</b> rồi bấm <b>Thêm</b>.</span></div>
+    <div><span>Mở <b>Selami</b> từ biểu tượng ngoài màn hình chính, bấm nút 🔕 trên cùng, rồi bấm <b>Bật thông báo</b> và chọn <b>Cho phép</b>.</span></div></div>${what}`;
+  }else if(!pushOK){
+    h=`<div class="nmnote">Trình duyệt này chưa hỗ trợ thông báo đẩy. Trên iPhone cần iOS 16.4 trở lên và mở Selami từ màn hình chính.</div>`;
+  }else if(Notification.permission==='denied'){
+    h=`<div class="nmnote">Thông báo đang bị chặn. ${isIOS?'Chị vào <b>Cài đặt → Thông báo → Selami</b> và bật <b>Cho phép thông báo</b>':'Chị bấm biểu tượng ổ khoá cạnh địa chỉ web, cho phép <b>Thông báo</b>'}, rồi mở lại Selami.</div>`;
+  }else if(!pushSub){
+    h=`${what}<div class="mact"><div class="sp"></div><button class="btn" onclick="enablePush()">Bật thông báo trên máy này</button></div>`;
+  }else{
+    h=`<div class="nmok">✓ Máy này đang nhận thông báo</div>${what}
+    <div class="mact"><button class="btn sm ghost" onclick="disablePush()">Tắt trên máy này</button><div class="sp"></div><button class="btn" onclick="testPush(this)">Gửi thử 1 thông báo</button></div>`;
+  }
+  $('nmBody').innerHTML=h;
+}
+async function enablePush(){
+  try{
+    if(!swReg)swReg=await navigator.serviceWorker.register('sw.js');
+    const p=await Notification.requestPermission();
+    if(p!=='granted'){renderNotif();toast('Chị chưa cho phép thông báo');return;}
+    await navigator.serviceWorker.ready;
+    pushSub=await swReg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(VAPID_PUB)});
+    savePushSub();updBell();renderNotif();
+    toast('Đã bật thông báo 🔔 Bấm “Gửi thử” để kiểm tra nha');
+  }catch(e){console.error(e);toast('⚠️ Chưa bật được: '+esc(e.message));}
+}
+async function testPush(btn){
+  if(!pushSub)return;btn.disabled=true;btn.textContent='Đang gửi…';
+  try{
+    const r=await fetch('/api/test-push',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sub:pushSub.toJSON()})});
+    const j=await r.json().catch(()=>({}));
+    toast(r.ok&&j.ok?'Đã gửi, chị xem thông báo trên máy nha (có thể mất vài giây)':'⚠️ Gửi thử chưa được: '+esc(j.error||r.status));
+  }catch(e){toast('⚠️ Gửi thử chưa được: '+esc(e.message));}
+  btn.disabled=false;btn.textContent='Gửi thử 1 thông báo';
+}
+async function disablePush(){
+  if(!pushSub)return;const id=subId(pushSub);
+  try{await pushSub.unsubscribe();}catch(e){}
+  LREF.child('push/'+id).remove();pushSub=null;updBell();renderNotif();toast('Đã tắt thông báo trên máy này');
 }
 function fireAt(t){
   if(t.remind===''||t.remind==null||!t.date)return null;
@@ -1056,7 +1230,7 @@ function showAlert(t){
     if(a==='open')openTask(t.id);
     box.remove();};
   $('alerts').prepend(box);
-  try{if('Notification' in window&&Notification.permission==='granted'){const n=new Notification('🔔 '+t.title,{body:whenTxt(t)+(t.note?' · '+t.note:''),icon:'logo.png',tag:t.id});n.onclick=()=>{focus();openTask(t.id);};}}catch(e){}
+  try{if(!pushSub&&'Notification' in window&&Notification.permission==='granted'){const n=new Notification('🔔 '+t.title,{body:whenTxt(t)+(t.note?' · '+t.note:''),icon:'logo.png',tag:t.id});n.onclick=()=>{focus();openTask(t.id);};}}catch(e){}
 }
 function nudgeOverdue(){
   const n=overdueList().length;if(!n)return;
@@ -1072,7 +1246,7 @@ function toast(msg,btn,fn){
   if(btn){const b=document.createElement('button');b.textContent=btn;b.onclick=()=>{fn();el.remove();};el.appendChild(b);}
   $('toasts').appendChild(el);setTimeout(()=>el.remove(),btn?6000:3200);
 }
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('tm').classList.contains('open'))closeTask();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('tm').classList.contains('open'))closeTask();closeNotif();}});
 window.addEventListener('beforeunload',flushJournal);
 
 // ================= NỀN HOA =================

@@ -1,0 +1,8 @@
+{
+  "name": "selami",
+  "private": true,
+  "description": "Selami: Tài chính + Cuộc sống. Thư mục api/ là các hàm gửi thông báo nhắc việc chạy trên Vercel.",
+  "dependencies": {
+    "web-push": "^3.6.7"
+  }
+}
