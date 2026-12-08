@@ -54,8 +54,9 @@ a{color:inherit}
 
 /* ---------- header ---------- */
 .hd{position:sticky;top:0;z-index:50;background:rgba(255,248,244,.78);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line);
-  padding:calc(10px + env(safe-area-inset-top)) 16px 10px}
-.hdin{max-width:1180px;margin:0 auto;display:flex;align-items:center;gap:10px}
+  padding:calc(12px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) 12px calc(16px + env(safe-area-inset-left))}
+.hd{height:calc(62px + env(safe-area-inset-top))}
+.hdin{display:flex;align-items:center;gap:8px;height:100%}
 .brand{display:flex;align-items:center;gap:9px;min-width:0}
 .brand img{width:34px;height:34px;object-fit:contain}
 .brand b{display:block;font-size:16px;letter-spacing:-.2px}
@@ -63,11 +64,11 @@ a{color:inherit}
 .brand em{font-style:normal}
 .brand small{display:block;font-size:11px;color:var(--ink3);white-space:nowrap}
 .sp{flex:1}
-.modesw{display:flex;background:#fff;border:1px solid var(--line);border-radius:999px;padding:3px;box-shadow:var(--sh)}
-.modesw a,.modesw span{padding:6px 11px;border-radius:999px;font-size:12.5px;font-weight:600;text-decoration:none;white-space:nowrap;color:var(--ink2)}
-.modesw span{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff}
-.ib{width:36px;height:36px;border-radius:12px;background:#fff;border:1px solid var(--line);display:grid;place-items:center;font-size:16px;box-shadow:var(--sh);flex-shrink:0}
-.ib img{width:24px;height:24px;object-fit:contain}
+.modesw{display:flex;box-sizing:border-box;height:34px;padding:3px;border-radius:999px;background:#fff;border:1px solid var(--line)}
+.modesw a,.modesw span{display:flex;align-items:center;padding:0 12px;border-radius:999px;font-family:'Be Vietnam Pro',sans-serif;font-size:12.5px;font-weight:600;line-height:1;text-decoration:none;white-space:nowrap;color:var(--ink2)}
+.modesw .on{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff}
+.ib{width:34px;height:34px;border-radius:9px;background:#fff;border:1px solid var(--line);display:grid;place-items:center;font-size:16px;flex-shrink:0;padding:0}
+.ib img{width:26px;height:26px;object-fit:contain}
 
 /* ---------- khung chính ---------- */
 .wrap{max-width:1180px;margin:0 auto;padding:14px 16px}
@@ -111,7 +112,8 @@ a{color:inherit}
 .sd span{display:block;font-size:14px;font-weight:700}
 .sd em{display:block;font-style:normal;font-size:9.5px;color:var(--ink3)}
 .sd em.lh{color:var(--accent);font-weight:700}
-.sd i{display:block;font-style:normal;font-size:9.5px;color:var(--ink2);min-height:11px;margin-top:1px}
+.sd i{display:block;font-style:normal;font-size:11px;line-height:1}
+.sd i:empty{display:none}
 .sd.today span{color:var(--accent)}
 .sd.on{background:linear-gradient(135deg,var(--accent),var(--accent2));border-color:transparent}
 .sd.on b,.sd.on span,.sd.on i,.sd.on em{color:#fff}
@@ -297,7 +299,6 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
 @media(max-width:520px){
   .brand small,.brand em{display:none}
   .brand b{font-size:17px}
-  .modesw a,.modesw span{padding:6px 9px;font-size:12px}
   .wrap{padding:12px}
   .nav h2{font-size:16.5px}
   #alerts{right:12px;left:12px;width:auto}
@@ -325,8 +326,8 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
   <div class="hdin">
     <div class="brand"><img src="logo.png" alt=""><div><b>Selami<em> <span>·</span> Cuộc sống</em></b><small id="hdate"></small></div></div>
     <div class="sp"></div>
-    <div class="modesw"><a href="index.html" title="Chuyển sang Tài chính">💰 Tài chính</a><span>🌸 Cuộc sống</span></div>
     <button class="ib" id="bellBtn" onclick="askNotify()" title="Bật thông báo nhắc việc" style="display:none">🔔</button>
+    <div class="modesw"><a href="index.html">Tài chính</a><span class="on">Cuộc sống</span></div>
     <button class="ib" onclick="lockApp()" title="Khoá"><img src="logo.png" alt=""></button>
   </div>
 </header>
@@ -340,9 +341,9 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
   </div>
 
   <div class="nav">
-    <button class="arr" onclick="step(-1)" aria-label="Trước">‹</button>
+    <button class="arr" onclick="step(-1)" aria-label="Tuần trước" title="Tuần trước">‹</button>
     <h2 id="navTitle"></h2>
-    <button class="arr" onclick="step(1)" aria-label="Sau">›</button>
+    <button class="arr" onclick="step(1)" aria-label="Tuần sau" title="Tuần sau">›</button>
     <button class="pill" onclick="goToday()">Hôm nay</button>
   </div>
 
@@ -605,7 +606,7 @@ function setCur(ds){
 function step(n){
   if(view==='week')setCur(addD(cur,7*n));
   else if(view==='month'){const d=parseD(cur);setCur(ymd(new Date(d.getFullYear(),d.getMonth()+n,1)));}
-  else setCur(addD(cur,n));
+  else setCur(addD(cur,7*n));
 }
 function goToday(){setCur(todayS());}
 function goDay(ds){cur=ds;setView('day');}
@@ -657,7 +658,7 @@ function renderStrip(){
   for(let i=0;i<7;i++){
     const ds=addD(ws,i),d=parseD(ds),ts=tasksOn(ds),done=ts.filter(t=>t.done).length,od=ts.some(isOver);
     const j=L.journal[ds],mood=j&&j.mood?MOODS.find(m=>m.v===j.mood)?.e:'';
-    const info=view==='journal'?(mood||(j?'✍️':'')):(ts.length?`${done}/${ts.length}`:'');
+    const info=view==='journal'?(mood||(j?'✍️':'')):'';
     const lu=lun(ds);
     h+=`<div class="sd ${ds===cur?'on':''} ${ds===td?'today':''} ${od?'has-od':''}" data-drop="day" data-date="${ds}" onclick="setCur('${ds}')"><b>${WD[d.getDay()]}</b><span>${d.getDate()}</span><em class="${lu.d===1||lu.d===15?'lh':''}">${lunShort(lu)}</em><i>${info}</i></div>`;
   }

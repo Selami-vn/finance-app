@@ -28,6 +28,10 @@
 *{margin:0;padding:0;box-sizing:border-box;}
 body{font-family:'Be Vietnam Pro',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;font-size:14px;padding-bottom:env(safe-area-inset-bottom);padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);}
 .header{background:var(--bg2);border-bottom:1px solid var(--border);padding:calc(12px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) 12px calc(16px + env(safe-area-inset-left));display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;}
+.modesw{display:flex;box-sizing:border-box;height:34px;padding:3px;border-radius:999px;background:var(--card2);border:1px solid var(--border)}
+.modesw a,.modesw span{display:flex;align-items:center;padding:0 12px;border-radius:999px;font-family:'Be Vietnam Pro',sans-serif;font-size:12.5px;font-weight:600;line-height:1;text-decoration:none;white-space:nowrap;color:var(--text2)}
+.modesw .on{background:var(--accent);color:#0f0f13}
+.header{height:calc(62px + env(safe-area-inset-top))}
 .logo{font-size:18px;letter-spacing:-0.3px;}
 .logo span{color:var(--accent);}
 .hdate{font-size:11px;color:var(--text3);margin-top:2px;}
@@ -424,8 +428,9 @@ select.if option{background:#1e1e28;}
 <div class="header">
   <div><div class="logo">Ví <span>cá nhân</span></div><div class="hdate" id="hdate"></div></div>
   <div style="display:flex;gap:8px;align-items:center">
-    <a href="life.html" title="Chuyển sang chế độ Cuộc sống" style="text-decoration:none;background:var(--card2);border:1px solid var(--border);border-radius:9px;height:34px;padding:0 11px;display:flex;align-items:center;gap:5px;font-size:12.5px;font-weight:600;color:var(--text2);white-space:nowrap">🌸 Cuộc sống</a>
+    
     <button id="undoBtn" onclick="undoAction()" title="Chưa có gì để hoàn tác" style="background:var(--card2);border:1px solid var(--border);border-radius:9px;width:34px;height:34px;font-size:16px;cursor:pointer;color:var(--text2);display:none;align-items:center;justify-content:center">↩</button>
+    <div class="modesw"><span class="on">Tài chính</span><a href="life.html">Cuộc sống</a></div>
     <button id="lockBtn" onclick="lockApp(true)" title="Khoá app" aria-label="Khoá app" style="background:var(--card2);border:1px solid var(--border);border-radius:9px;width:34px;height:34px;font-size:16px;cursor:pointer;color:var(--text2);display:flex;align-items:center;justify-content:center;padding:0;overflow:hidden"><img src="logo.png" alt="" style="width:26px;height:26px;object-fit:contain;pointer-events:none" draggable="false"></button>
   </div>
 </div>
