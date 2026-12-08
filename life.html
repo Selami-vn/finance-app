@@ -236,7 +236,7 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
 .chip.over{background:var(--redbg);border-left-color:var(--red)}
 .ml{font-size:10px;font-weight:500;color:var(--ink3)}
 .ml{display:flex;align-items:center;gap:3px}
-.mmo{font-size:12px}
+.mmo{font-size:12px;font-style:normal}
 .ml.lh{color:var(--accent);font-weight:700}
 .more{font-size:10.5px;color:var(--ink3);padding-left:4px}
 @media(max-width:600px){
@@ -1013,7 +1013,7 @@ function renderMonth(){
     for(let i=0;i<7;i++){
       const dd=parseD(ds),ts=tasksOn(ds),j=L.journal[ds],mood=j&&j.mood?MOODS.find(m=>m.v===j.mood)?.e:'';
       h+=`<div class="mc ${dd.getMonth()!==mo?'dim':''} ${ds===td?'today':''}" data-drop="day" data-date="${ds}" onclick="goDay('${ds}')">
-        <div class="mh"><span>${dd.getDate()}</span><small class="ml ${lun(ds).d===1||lun(ds).d===15?'lh':''}">${mood?`<span class="mmo">${mood}</span>`:''}${lunShort(lun(ds))}</small></div>
+        <div class="mh"><span>${dd.getDate()}</span><small class="ml ${lun(ds).d===1||lun(ds).d===15?'lh':''}">${mood?`<i class="mmo">${mood}</i>`:''}${lunShort(lun(ds))}</small></div>
         ${ts.slice(0,3).map(t=>`<div class="chip ${isNho(t)?'nho':''} ${t.done?'done':''} ${isOver(t)?'over':''}" data-id="${t.id}" style="${cvar(t)}" onpointerdown="pd(event,'${t.id}','card')" onclick="event.stopPropagation();clickTask(event,'${t.id}')">${isNho(t)?'🔔':''}${t.big?'⭐':''}${t.start?t.start+' ':''}${esc(t.title)}</div>`).join('')}
         ${ts.length>3?`<div class="more">+${ts.length-3}</div>`:''}</div>`;
       ds=addD(ds,1);
