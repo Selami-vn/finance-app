@@ -33,7 +33,10 @@ body{font-family:'Be Vietnam Pro',sans-serif;background:var(--bg);color:var(--te
 .modesw a,.modesw span{display:flex;align-items:center;padding:0 12px;border-radius:999px;font-family:'Be Vietnam Pro',sans-serif;font-size:12.5px;font-weight:600;line-height:1;text-decoration:none;white-space:nowrap;color:var(--text2)}
 .modesw .on{background:var(--accent);color:#0f0f13}
 .header{height:calc(62px + env(safe-area-inset-top))}
-.logo{font-size:18px;letter-spacing:-0.3px;}
+.logo{font-size:16px;font-weight:700;letter-spacing:-0.2px;white-space:nowrap;}
+.brand{display:flex;align-items:center;gap:9px;min-width:0}
+.brand img{width:34px;height:34px;object-fit:contain}
+@media(max-width:520px){.brand{display:none}.header{justify-content:flex-end!important}}
 .logo span{color:var(--accent);}
 .hdate{font-size:11px;color:var(--text3);margin-top:2px;}
 .nav{background:var(--bg2);display:flex;border-bottom:1px solid var(--border);overflow-x:auto;scrollbar-width:none;}
@@ -427,7 +430,7 @@ select.if option{background:#1e1e28;}
 </div>
 
 <div class="header">
-  <div><div class="logo">Ví <span>cá nhân</span></div><div class="hdate" id="hdate"></div></div>
+  <div class="brand"><img src="logo.png" alt=""><div><div class="logo">Selami <span>·</span> Tài chính</div><div class="hdate" id="hdate"></div></div></div>
   <div style="display:flex;gap:8px;align-items:center">
     
     <button id="undoBtn" onclick="undoAction()" title="Chưa có gì để hoàn tác" style="background:var(--card2);border:1px solid var(--border);border-radius:9px;width:34px;height:34px;font-size:16px;cursor:pointer;color:var(--text2);display:none;align-items:center;justify-content:center">↩</button>
@@ -2798,7 +2801,7 @@ function loadAndInit(){
     markSaved();
     _loadUndo(raw);
     hideLoadingOnPw();
-    document.getElementById('hdate').textContent=new Date().toLocaleDateString('vi-VN',{weekday:'short',day:'numeric',month:'numeric',year:'numeric'});
+    document.getElementById('hdate').textContent=hdateText();
     renderYear();renderMonth();renderSalary();renderAssets();renderDebt();renderGifts();initMI();
   }).catch(err=>{
     console.error('Firebase error:',err);
@@ -2836,6 +2839,7 @@ function initAutoLock(){
   resetLockTimer();
 }
 
+function hdateText(){const d=new Date(),W=['Chủ nhật','Thứ Hai','Thứ Ba','Thứ Tư','Thứ Năm','Thứ Sáu','Thứ Bảy'];return `${W[d.getDay()]}, ${d.getDate()} tháng ${d.getMonth()+1}`;}
 function checkAuth(){
   if(sessionStorage.getItem('selami_auth')==='1'){
     try{localStorage.setItem('selami_mode','fin');}catch(e){}
@@ -2847,7 +2851,7 @@ function checkAuth(){
 
 function init(){
   checkAuth();
-  document.getElementById('hdate').textContent=new Date().toLocaleDateString('vi-VN',{weekday:'short',day:'numeric',month:'numeric',year:'numeric'});
+  document.getElementById('hdate').textContent=hdateText();
 }
 init();
 </script>
