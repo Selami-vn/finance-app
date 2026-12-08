@@ -6,6 +6,7 @@
 <title>Selami</title>
 <link rel="icon" type="image/png" href="logo.png">
 <link rel="apple-touch-icon" href="logo.png">
+<link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
@@ -2742,6 +2743,8 @@ function seedData(){
 let _autoLockOn=false;
 function unlockApp(){
   sessionStorage.setItem('selami_auth','1');
+  // Mở khoá xong: lần trước đang ở chế độ Cuộc sống thì quay lại đó
+  try{if(new URLSearchParams(location.search).get('to')==='life'||localStorage.getItem('selami_mode')==='life'){location.replace('life.html');return;}}catch(e){}
   document.getElementById('pwScreen').style.display='none';
   loadAndInit();
   if(!_autoLockOn){_autoLockOn=true;initAutoLock();}else resetLockTimer();
@@ -2835,6 +2838,7 @@ function initAutoLock(){
 
 function checkAuth(){
   if(sessionStorage.getItem('selami_auth')==='1'){
+    try{localStorage.setItem('selami_mode','fin');}catch(e){}
     document.getElementById('pwScreen').style.display='none';
     loadAndInit();
     _autoLockOn=true;initAutoLock();

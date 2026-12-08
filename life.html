@@ -2,6 +2,11 @@
 <html lang="vi">
 <head>
 <meta charset="UTF-8">
+<script>
+// Chưa mở khoá thì sang màn khoá chung của Selami (màn đen có hoa), mở xong tự quay lại đây
+if(sessionStorage.getItem('selami_auth')!=='1'){location.replace('index.html?to=life');}
+try{localStorage.setItem('selami_mode','life');}catch(e){}
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Selami · Cuộc sống</title>
 <link rel="icon" type="image/png" href="logo.png">
@@ -416,7 +421,7 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
 <div class="bg" id="bg"></div>
 
 <!-- ======= Khoá ======= -->
-<div id="pw">
+<div id="pw" style="display:none">
   <div class="pwbox">
     <img src="logo.png" alt="">
     <h1>Selami · Cuộc sống</h1>
@@ -465,16 +470,15 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
       <button class="btn sm" onclick="quickAdd()">＋ Thêm</button>
     </div>
     <div class="qcats" id="qaCats"></div>
-    <div class="hint">Gõ tự nhiên là được, vd: <b>quan trọng mai 9h họp chị Oanh</b> · <b>thứ 6 3h chiều gọi khách 30p</b> · <b>15/12 sinh nhật mẹ</b>. Hiểu được: <b>quan trọng</b> (gắn ⭐), <b>mai, mốt, thứ 2…CN, 15/12</b>, giờ <b>9h, 14:30, 3h chiều</b>, thời lượng <b>30p, 1 tiếng</b>. Không có giờ thì việc nằm ở "Chưa xếp giờ".</div>
 
     <div class="dgrid">
       <div class="card" id="progC"></div>
       <div class="card">
-        <div class="ch">Chưa xếp giờ <small>kéo vào lịch để xếp giờ</small></div>
+        <div class="ch">Chưa xếp giờ</div>
         <div class="tlist" id="inbox" data-drop="inbox"></div>
       </div>
       <div class="card tlc">
-        <div class="ch">Lịch trong ngày <small>kéo để dời giờ · kéo mép dưới để đổi thời lượng</small></div>
+        <div class="ch">Lịch trong ngày</div>
         <div class="tlwrap" id="tlwrap"><div class="tl" id="timeline" data-drop="timeline"></div></div>
       </div>
       <div class="card" id="upC"></div>
@@ -503,7 +507,6 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
             <button class="btn sm" onclick="spAdd()">Ghi</button>
           </div>
           <div class="spprev" id="spPrev"></div>
-          <div class="hint" style="margin-bottom:0">Gõ liền nhiều món cũng được. Số không có đơn vị là nghìn: <b>15</b> = 15.000đ, còn <b>1tr2</b>, <b>200k</b> cũng hiểu. Cho mượn: <b>cho Cuội mượn 500</b>, <b>ứng mẹ 2tr</b> (không tính vào tiền tiêu, tự nhắc thu lại sau 7 ngày). Thu lại: <b>Cuội trả 500</b>.</div>
         </div>
         <div class="card"><div id="spDay"></div></div>
       </div>
@@ -518,7 +521,6 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
     <div class="jgrid">
       <div class="jpaper">
         <h3 id="jTitle"></h3>
-        <div class="sub">Viết cho chính mình, không ai đọc đâu 🌿</div>
         <div class="moods" id="moods"></div>
         <label class="jl" for="jText">Hôm nay của chị thế nào?</label>
         <textarea id="jText" placeholder="Chuyện gì đã xảy ra, chị cảm thấy ra sao…" oninput="jInput()"></textarea>
@@ -682,7 +684,7 @@ function checkPw(){
   else{$('pwErr').textContent='Mật khẩu không đúng';$('pwInput').value='';setTimeout(()=>$('pwErr').textContent='',2000);}
 }
 function unlock(){$('pw').style.display='none';startSync();initAutoLock();initPush();}
-function lockApp(){sessionStorage.removeItem('selami_auth');location.reload();}
+function lockApp(){try{flushJournal();}catch(e){}sessionStorage.removeItem('selami_auth');location.replace('index.html?to=life');}
 let _lockT=null;
 function initAutoLock(){
   const reset=()=>{clearTimeout(_lockT);_lockT=setTimeout(lockApp,5*60*1000);};
@@ -842,7 +844,7 @@ function renderOverdue(){
   if(!list.length||view==='journal'||view==='spend'){el.innerHTML='';return;}
   el.innerHTML=`<div class="od" id="odBox"><div class="odh">
     <span style="font-size:20px">⏰</span>
-    <div><b>Chị có ${list.length} việc trễ hạn</b><div style="font-size:12px;color:var(--ink2)">Làm xong thì tick, chưa kịp thì dời sang hôm nay nha</div></div>
+    <div><b>Chị có ${list.length} việc trễ hạn</b></div>
     <div class="sp"></div>
     <button class="btn sm ghost" onclick="odOpen=!odOpen;renderOverdue()">${odOpen?'Thu gọn':'Xem'}</button>
     <button class="btn sm" onclick="moveAllOverdue()">Dời hết sang hôm nay</button></div>
@@ -910,7 +912,7 @@ function renderInbox(){
       return `<div class="ngh ${ov?'over':''}">🔔 ${k} <span>· ${left?left+' việc cần nhớ':'xong hết ✓'}</span></div>`+ts.map(t=>nhoHTML(t)).join('');}).join('');
   }
   if(un.length)h+=(nho.length?'<div class="subh">Chưa xếp giờ</div>':'')+un.map(t=>isNho(t)?nhoHTML(t):cardHTML(t)).join('');
-  $('inbox').innerHTML=h||`<div class="empty">Chưa có gì ở đây.<br>Gõ “nhớ 9h …” để thêm việc cần nhớ, hoặc kéo một việc từ lịch thả vào đây để bỏ giờ.</div>`;
+  $('inbox').innerHTML=h;$('inbox').closest('.card').style.display=h?'':'none';
 }
 let openMk=null;
 function toggleMk(k){openMk=openMk===k?null:k;renderTimeline();}
@@ -1160,7 +1162,7 @@ function updRepUI(){
   el.classList.toggle('on',f==='weekly');
   el.innerHTML=[1,2,3,4,5,6,0].map(k=>`<button type="button" class="${fDaysSel.includes(k)?'on':''}" onclick="toggleFDay(${k})">${k?'T'+(k+1):'CN'}</button>`).join('');
   const cur0=editId&&isRepId(editId)?getT(editId):null;
-  $('fRepNote').textContent=f?('Bắt đầu từ ngày đã chọn ở trên'+(cur0?' · Sửa ở đây là sửa cho cả chuỗi':'')):'';
+  $('fRepNote').textContent='';
 }
 function toggleFDay(k){const i=fDaysSel.indexOf(k);if(i>=0){if(fDaysSel.length>1)fDaysSel.splice(i,1);}else fDaysSel.push(k);updRepUI();}
 function seriesFrom(f,freq){
@@ -1670,7 +1672,7 @@ window.addEventListener('beforeunload',flushJournal);
 // ================= KHỞI ĐỘNG =================
 $('hdate').textContent=fmtLong(todayS());
 if(sessionStorage.getItem('selami_auth')==='1')unlock();
-else setTimeout(()=>$('pwInput').focus(),100);
+else location.replace('index.html?to=life');
 </script>
 </body>
 </html>

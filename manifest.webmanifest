@@ -1,7 +1,7 @@
 {
   "name": "Selami",
   "short_name": "Selami",
-  "start_url": "/life.html",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "background_color": "#fff8f3",
