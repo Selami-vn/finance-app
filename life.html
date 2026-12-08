@@ -63,7 +63,8 @@ a{color:inherit}
   padding:calc(12px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) 12px calc(16px + env(safe-area-inset-left))}
 .hd{height:calc(62px + env(safe-area-inset-top))}
 .hdin{display:flex;align-items:center;gap:8px;height:100%}
-.brand{display:flex;align-items:center;gap:9px;min-width:0}
+.brand{display:flex;align-items:center;gap:9px;min-width:0;overflow:hidden}
+.brand b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .brand img{width:34px;height:34px;object-fit:contain}
 .brand b{display:block;font-size:16px;letter-spacing:-.2px}
 .brand b span{color:var(--accent)}
@@ -79,6 +80,7 @@ a{color:inherit}
 /* ---------- khung chính ---------- */
 .wrap{max-width:1180px;margin:0 auto;padding:14px 16px}
 .tabs{display:flex;gap:4px;background:rgba(255,255,255,.7);border:1px solid var(--line);border-radius:16px;padding:4px;width:max-content;max-width:100%;margin:0 auto 12px;overflow-x:auto;scrollbar-width:none}
+.tabs button i{font-style:normal}
 .tabs button{padding:8px 14px;border-radius:12px;font-weight:600;font-size:13px;color:var(--ink2);white-space:nowrap}
 .tabs button.on{background:#fff;color:var(--ink);box-shadow:0 2px 8px rgba(120,90,140,.12)}
 .nav{display:flex;align-items:center;gap:8px;margin-bottom:12px}
@@ -409,7 +411,10 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
 @keyframes sp{to{transform:rotate(360deg)}}
 
 @media(max-width:520px){
-  .brand small,.brand em{display:none}
+  .brand{display:none}
+  .tabs{width:100%}
+  .tabs button{flex:1;padding:8px 4px}
+  .tabs button i{display:none}
   .brand b{font-size:17px}
   .wrap{padding:12px}
   .nav h2{font-size:16.5px}
@@ -446,11 +451,11 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
 
 <main class="wrap">
   <div class="tabs" id="tabs">
-    <button data-v="day" class="on" onclick="setView('day')">🌤 Ngày</button>
-    <button data-v="week" onclick="setView('week')">🗓 Tuần</button>
-    <button data-v="month" onclick="setView('month')">📆 Tháng</button>
-    <button data-v="journal" onclick="setView('journal')">📖 Nhật ký</button>
-    <button data-v="spend" onclick="setView('spend')">💸 Chi tiêu</button>
+    <button data-v="day" class="on" onclick="setView('day')"><i>🌤 </i>Ngày</button>
+    <button data-v="week" onclick="setView('week')"><i>🗓 </i>Tuần</button>
+    <button data-v="month" onclick="setView('month')"><i>📆 </i>Tháng</button>
+    <button data-v="journal" onclick="setView('journal')"><i>📖 </i>Nhật ký</button>
+    <button data-v="spend" onclick="setView('spend')"><i>💸 </i>Chi tiêu</button>
   </div>
 
   <div class="nav">
@@ -631,8 +636,6 @@ const LREF=db.ref('life'); // nhánh riêng, không đụng dữ liệu tài ch�
 const CATS={
   work:{n:'Công việc',e:'💼',c:'#4f7fe6',bg:'#eaf1ff'},
   me:{n:'Cá nhân',e:'🌸',c:'#e2628d',bg:'#ffeaf2'},
-  health:{n:'Sức khoẻ',e:'🌿',c:'#22a374',bg:'#e3f6ee'},
-  family:{n:'Gia đình',e:'🏡',c:'#e38c22',bg:'#fff1de'},
   learn:{n:'Học tập',e:'📚',c:'#8d60e6',bg:'#f1eaff'},
 };
 const MOODS=[ // v cũ 1-5 giữ nguyên để trang đã viết không bị đổi
@@ -673,7 +676,7 @@ const daysBetween=(a,b)=>Math.round((parseD(b)-parseD(a))/864e5);
 let L={tasks:{},journal:{},repeats:{},spend:{}};
 let FIN={};
 let cur=todayS(), view='day', loaded=false, pendingRender=false;
-let qaCat=localStorage.getItem('life_qacat')||'work';
+let qaCat=localStorage.getItem('life_qacat')||'work';if(!CATS[qaCat])qaCat='work';
 const qaKind='';localStorage.removeItem('life_qakind');
 let odOpen=false;
 
@@ -1142,7 +1145,7 @@ function openTask(id,preset){
   $('fTitle').value=t.title||'';setFDate(t.date||cur);setFStart(t.start||'');
   const ds=String(isNho(t)?60:(t.dur||60));if(![...$('fDur').options].some(o=>o.value===ds))$('fDur').insertAdjacentHTML('beforeend',`<option value="${ds}">${durTxt(+ds)}</option>`);
   $('fDur').value=ds;$('fBig').checked=!!t.big;$('fRemind').value=t.remind??'';$('fNote').value=t.note||'';
-  fCat=t.cat||'work';renderFCats();
+  fCat=CATS[t.cat]?t.cat:(t.cat?'me':'work');renderFCats();
   $('fDel').style.display=id?'':'none';$('fTmr').style.display=id?'':'none';
   $('fDel').textContent=t.rep?'Bỏ ngày này':'Xoá';$('fDelAll').style.display=t.rep?'':'none';
   updRepUI();
@@ -1422,7 +1425,7 @@ function spAdd(){
   ok.forEach((it,i)=>{
     const x={id:'s'+(now+i).toString(36)+Math.random().toString(36).slice(2,5),date:cur,type:it.type,who:it.who||'',desc:it.desc,amount:it.amount,cat:it.type==='spend'?spCat(it.desc)[0]:'',created:now+i};
     if(it.type==='lend'){ // tự tạo nhắc nhớ thu lại sau 7 ngày
-      const t={id:uid(),title:`Thu lại ${fmtK(it.amount)} từ ${it.who}`,date:addD(cur,7),start:'09:00',dur:15,cat:'family',done:false,big:false,note:`Cho mượn ngày ${fmtShort(cur)}`,remind:'0',created:now+i,loanWho:it.who};
+      const t={id:uid(),title:`Thu lại ${fmtK(it.amount)} từ ${it.who}`,date:addD(cur,7),start:'09:00',dur:15,cat:'me',done:false,big:false,note:`Cho mượn ngày ${fmtShort(cur)}`,remind:'0',created:now+i,loanWho:it.who};
       putTask(t,true);x.taskId=t.id;
     }
     putSpend(x);
@@ -1559,7 +1562,7 @@ async function initPush(){
   if(pushSub)savePushSub();
   updBell();
 }
-function updBell(){const b=$('bellBtn');b.style.display='grid';b.textContent=pushSub?'🔔':'🔕';b.title=pushSub?'Thông báo đang bật':'Bật thông báo ra điện thoại';}
+function updBell(){const b=$('bellBtn');b.style.display=pushSub?'none':'grid';b.textContent=pushSub?'🔔':'🔕';b.title=pushSub?'Thông báo đang bật':'Bật thông báo ra điện thoại';}
 const b64u=s=>{const r=atob((s+'='.repeat((4-s.length%4)%4)).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from([...r].map(c=>c.charCodeAt(0)));};
 const subId=sub=>{let h=0;for(const c of sub.endpoint)h=(h*31+c.charCodeAt(0))|0;return 'd'+(h>>>0).toString(36);};
 function savePushSub(){const j=pushSub.toJSON();LREF.child('push/'+subId(pushSub)).set({sub:{endpoint:j.endpoint,keys:j.keys},ua:navigator.userAgent.slice(0,140),updated:Date.now()});}
