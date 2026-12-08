@@ -1,5 +1,5 @@
 // Được cron-job.org gọi mỗi 5 phút: tìm việc tới giờ nhắc và gửi thông báo ra điện thoại.
-// Gọi: /api/remind?key=<CRON_SECRET>
+// Gọi: /api/remind (thêm ?key=<CRON_SECRET> nếu có đặt biến này trên Vercel)
 const { VN, setup, dbGet, dbPatch, send } = require('./_common');
 
 const pad = n => String(n).padStart(2, '0');
@@ -22,7 +22,8 @@ function repOn(r, ds) {
 }
 
 module.exports = async (req, res) => {
-  if (!process.env.CRON_SECRET || req.query.key !== process.env.CRON_SECRET) {
+  // Nếu có đặt CRON_SECRET thì bắt buộc đúng khoá; không đặt thì ai gọi cũng chỉ là kiểm tra việc tới giờ (không gửi trùng)
+  if (process.env.CRON_SECRET && req.query.key !== process.env.CRON_SECRET) {
     return res.status(401).json({ error: 'Sai khoá' });
   }
   try {
