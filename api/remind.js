@@ -42,7 +42,7 @@ module.exports = async (req, res) => {
         if (repOn(r, ds)) list.push(Object.assign({}, r, { id: `r_${r.id}_${ds}`, date: ds, done: !!(r.done && r.done[ds]) }));
       }
     }
-    const msgs = [], mark = {};
+    const msgs = [], mark = {}, nhoGroups = {};
 
     // 1) Nhắc từng việc theo cài đặt "Nhắc nhở"
     for (const t of list) {
@@ -52,9 +52,20 @@ module.exports = async (req, res) => {
       if (now >= at && now - at < 30 * 60000 && !S[key]) {
         const when = (t.date === today ? 'Hôm nay' : t.date === tomorrow ? 'Ngày mai' : t.date.split('-').reverse().slice(0, 2).join('/'))
           + (t.start ? ' lúc ' + t.start : '');
-        msgs.push({ title: (t.big ? '⭐ ' : '🔔 ') + t.title, body: when + (t.note ? ' · ' + t.note.slice(0, 80) : ''), tag: t.id, url: '/life.html' });
+        if (t.kind === 'nho') { // nhắc nhớ cùng giờ gộp thành 1 thông báo
+          const g = t.date + ' ' + (t.start || '');
+          (nhoGroups[g] = nhoGroups[g] || { when, items: [] }).items.push(t);
+        } else {
+          msgs.push({ title: (t.big ? '⭐ ' : '🔔 ') + t.title, body: when + (t.note ? ' · ' + t.note.slice(0, 80) : ''), tag: t.id, url: '/life.html' });
+        }
         mark[key] = now;
       }
+    }
+    for (const [g, v] of Object.entries(nhoGroups)) {
+      const its = v.items;
+      msgs.push(its.length === 1
+        ? { title: '🔔 Nhớ: ' + its[0].title, body: v.when + (its[0].note ? ' · ' + its[0].note.slice(0, 80) : ''), tag: its[0].id, url: '/life.html' }
+        : { title: `🔔 ${its.length} việc cần nhớ · ${v.when}`, body: its.map(t => '• ' + t.title).join('\n').slice(0, 300), tag: 'nho_' + safeKey(g), url: '/life.html' });
     }
 
     // 2) Tóm tắt buổi sáng lúc 8:00: việc hôm nay + việc trễ hạn
