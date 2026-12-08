@@ -25,7 +25,7 @@ async function send(sub, msg) {
     await webpush.sendNotification(sub, JSON.stringify(msg), { TTL: 3600, urgency: 'high' });
     return true;
   } catch (e) {
-    if (e.statusCode === 404 || e.statusCode === 410) return false;
+    if (e.statusCode === 404 || e.statusCode === 410 || e.statusCode === 403) return false;
     console.error('push lỗi', e.statusCode, e.body);
     return true;
   }

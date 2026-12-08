@@ -323,7 +323,6 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
 /* nhắc nhớ */
 .qmode{width:34px;height:34px;border-radius:11px;background:#fbf6f9;font-size:16px;flex-shrink:0;display:grid;place-items:center;transition:.15s}
 .qmode.on{background:linear-gradient(135deg,#ffd36e,#ffb36b);box-shadow:0 4px 12px rgba(255,170,80,.3)}
-.qa{padding-left:6px!important}
 .tn{display:flex;align-items:center;gap:8px;padding:5px 6px;border-radius:10px;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font-size:13px}
 .tn:hover{background:#fff}
 .tn .chk{width:17px;height:17px;--c:#e9a23b}
@@ -462,17 +461,16 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
   <!-- ===== NGÀY ===== -->
   <section class="view on" id="v-day">
     <div class="qa">
-      <button class="qmode" id="qaMode" onclick="toggleQaMode()" title="Đổi giữa Việc và Nhắc nhớ">📌</button>
       <input id="qaInput" placeholder="Thêm việc…" onkeydown="if(event.key==='Enter')quickAdd()">
       <button class="btn sm" onclick="quickAdd()">＋ Thêm</button>
     </div>
     <div class="qcats" id="qaCats"></div>
-    <div class="hint">Gõ tự nhiên là được, vd: <b>quan trọng mai 9h họp chị Oanh</b> · <b>nhớ 9h mai gửi hợp đồng</b> (🔔 nhắc nhớ, không chiếm ô trên lịch) · <b>thứ 6 3h chiều gọi khách 30p</b> · <b>15/12 sinh nhật mẹ</b>. Hiểu được: <b>quan trọng</b> (gắn ⭐), <b>mai, mốt, thứ 2…CN, 15/12</b>, giờ <b>9h, 14:30, 3h chiều</b>, thời lượng <b>30p, 1 tiếng</b>. Không có giờ thì việc nằm ở "Chưa xếp giờ".</div>
+    <div class="hint">Gõ tự nhiên là được, vd: <b>quan trọng mai 9h họp chị Oanh</b> · <b>thứ 6 3h chiều gọi khách 30p</b> · <b>15/12 sinh nhật mẹ</b>. Hiểu được: <b>quan trọng</b> (gắn ⭐), <b>mai, mốt, thứ 2…CN, 15/12</b>, giờ <b>9h, 14:30, 3h chiều</b>, thời lượng <b>30p, 1 tiếng</b>. Không có giờ thì việc nằm ở "Chưa xếp giờ".</div>
 
     <div class="dgrid">
       <div class="card" id="progC"></div>
       <div class="card">
-        <div class="ch">🔔 Cần nhớ <small>· việc chưa có giờ nằm ở cuối</small></div>
+        <div class="ch">Chưa xếp giờ <small>kéo vào lịch để xếp giờ</small></div>
         <div class="tlist" id="inbox" data-drop="inbox"></div>
       </div>
       <div class="card tlc">
@@ -552,7 +550,6 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
 <div class="mbg" id="tm" onclick="if(event.target===this)closeTask()">
   <div class="modal">
     <h3><span id="tmTitle">Việc mới</span><button onclick="closeTask()" aria-label="Đóng">×</button></h3>
-    <div class="kseg" id="fKind"><button type="button" data-k="" onclick="setFKind('')">📌 Việc <small style="font-weight:400">(có thời lượng)</small></button><button type="button" data-k="nho" onclick="setFKind('nho')">🔔 Nhắc nhớ <small style="font-weight:400">(chỉ cần nhớ làm)</small></button></div>
     <div class="fld"><input class="inp" id="fTitle" placeholder="Tên việc / cuộc hẹn" onkeydown="if(event.key==='Enter')saveTask()"></div>
     <div class="fld"><label>Nhóm</label><div class="qcats" id="fCats" style="margin:0"></div></div>
     <div class="fld row3">
@@ -675,7 +672,7 @@ let L={tasks:{},journal:{},repeats:{},spend:{}};
 let FIN={};
 let cur=todayS(), view='day', loaded=false, pendingRender=false;
 let qaCat=localStorage.getItem('life_qacat')||'work';
-let qaKind=localStorage.getItem('life_qakind')||'';
+const qaKind='';localStorage.removeItem('life_qakind');
 let odOpen=false;
 
 // ================= KHOÁ (dùng chung với Selami) =================
@@ -754,8 +751,8 @@ function removeTask(id){
 
 // ================= TRUY VẤN =================
 const singles=()=>Object.values(L.tasks);
-const isNho=t=>t&&t.kind==='nho';
-const durOf=t=>isNho(t)?0:(t.dur||60);
+const isNho=()=>false; // đã bỏ loại Nhắc nhớ theo ý chị (08/12); việc cũ có kind 'nho' hiện như việc thường
+const durOf=t=>t.dur||60;
 const isRepId=id=>String(id).startsWith('r:');
 function repOn(r,ds){
   if(!r||!r.freq||ds<(r.from||'0000')||(r.until&&ds>r.until)||(r.skip&&r.skip[ds]))return false;
@@ -872,9 +869,7 @@ function renderStrip(){
   el.innerHTML=h;
 }
 function catChips(sel,fn){return Object.entries(CATS).map(([k,c])=>`<button class="cc ${k===sel?'on':''}" style="--c:${c.c};--bg:${c.bg}" onclick="${fn}('${k}')">${c.e} ${c.n}</button>`).join('');}
-function renderQaCats(){$('qaCats').innerHTML=catChips(qaCat,'setQaCat');const b=$('qaMode');b.textContent=qaKind?'🔔':'📌';b.classList.toggle('on',!!qaKind);
-  $('qaInput').placeholder=qaKind?'Thêm nhắc nhớ…':'Thêm việc…';}
-function toggleQaMode(){qaKind=qaKind?'':'nho';localStorage.setItem('life_qakind',qaKind);renderQaCats();$('qaInput').focus();}
+function renderQaCats(){$('qaCats').innerHTML=catChips(qaCat,'setQaCat');}
 function setQaCat(k){qaCat=k;localStorage.setItem('life_qacat',k);renderQaCats();}
 
 function renderProg(){
@@ -1112,7 +1107,7 @@ function parseQuick(s){
     if(date===cur&&cur===td&&start&&t2m(start)<=nowMin())date=addD(td,1); // giờ hôm nay đã qua thì bắt đầu từ mai
     if(date===cur&&cur!==td)date=td>cur?td:cur;
   }
-  return {title,start,dur:kind?0:(dur||60),date,big,rep,kind};
+  return {title,start,dur:dur||60,date,big,rep,kind:''};
 }
 function quickAdd(){
   const v=$('qaInput').value.trim();if(!v)return;
@@ -1126,15 +1121,14 @@ function quickAdd(){
   const kind=p.kind||qaKind;
   const t={id:uid(),title:p.title,date:p.date,start:p.start,dur:kind?0:p.dur,kind,cat:qaCat,done:false,big:p.big,note:'',remind:p.start?(kind?'0':'10'):'',created:Date.now()};
   putTask(t);$('qaInput').value='';
-  if(kind&&p.date===cur){toast(`🔔 Đã thêm nhắc nhớ${p.start?' lúc '+p.start:''}`);return;}
-  if(p.date!==cur)toast(`Đã thêm ${kind?'🔔 nhắc nhớ ':''}${p.big?'⭐ ':''}vào ${fmtShort(p.date)}${p.start?' lúc '+p.start:''}`,'Xem',()=>setCur(p.date));
+  if(p.date!==cur)toast(`Đã thêm ${p.big?'⭐ ':''}vào ${fmtShort(p.date)}${p.start?' lúc '+p.start:''}`,'Xem',()=>setCur(p.date));
   else if(p.start)scrollTo2(t);
 }
 function scrollTo2(t){requestAnimationFrame(()=>{const w=$('tlwrap');if(w)w.scrollTo({top:Math.max(0,(t2m(t.start)-START_H*60-60)/60*HPX),behavior:'smooth'});});}
 
 // ---- modal ----
 let editId=null,fCat='work',fDaysSel=[],fKind='';
-function setFKind(k){fKind=k;document.querySelectorAll('#fKind button').forEach(b=>b.classList.toggle('on',b.dataset.k===k));$('fDurBox').style.visibility=k?'hidden':'';if(k&&$('fRemind').value==='10')$('fRemind').value='0';}
+function setFKind(){fKind='';}
 function newTask(date,start){openTask(null,{date:date||cur,start:start||''});}
 function clickTask(e,id){if(Date.now()-justDragged<350)return;openTask(id);}
 function openTask(id,preset){
@@ -1142,14 +1136,14 @@ function openTask(id,preset){
   if(!t)return;
   $('tmTitle').textContent=t.rep?'Sửa việc lặp lại':id?'Sửa việc':'Việc mới';
   $('fRep').value=t.rep?t.freq:'';fDaysSel=t.rep&&t.days?t.days.slice():[];
-  fKind=id?(t.kind||''):qaKind;
+  fKind='';
   $('fTitle').value=t.title||'';setFDate(t.date||cur);setFStart(t.start||'');
   const ds=String(isNho(t)?60:(t.dur||60));if(![...$('fDur').options].some(o=>o.value===ds))$('fDur').insertAdjacentHTML('beforeend',`<option value="${ds}">${durTxt(+ds)}</option>`);
   $('fDur').value=ds;$('fBig').checked=!!t.big;$('fRemind').value=t.remind??'';$('fNote').value=t.note||'';
   fCat=t.cat||'work';renderFCats();
   $('fDel').style.display=id?'':'none';$('fTmr').style.display=id?'':'none';
   $('fDel').textContent=t.rep?'Bỏ ngày này':'Xoá';$('fDelAll').style.display=t.rep?'':'none';
-  updRepUI();setFKind(fKind);if(!id&&fKind)$('fRemind').value='0';
+  updRepUI();
   updGcal();
   $('tm').classList.add('open');
   if(!id)setTimeout(()=>$('fTitle').focus(),60);
@@ -1426,7 +1420,7 @@ function spAdd(){
   ok.forEach((it,i)=>{
     const x={id:'s'+(now+i).toString(36)+Math.random().toString(36).slice(2,5),date:cur,type:it.type,who:it.who||'',desc:it.desc,amount:it.amount,cat:it.type==='spend'?spCat(it.desc)[0]:'',created:now+i};
     if(it.type==='lend'){ // tự tạo nhắc nhớ thu lại sau 7 ngày
-      const t={id:uid(),kind:'nho',title:`Thu lại ${fmtK(it.amount)} từ ${it.who}`,date:addD(cur,7),start:'09:00',dur:0,cat:'family',done:false,big:false,note:`Cho mượn ngày ${fmtShort(cur)}`,remind:'0',created:now+i,loanWho:it.who};
+      const t={id:uid(),title:`Thu lại ${fmtK(it.amount)} từ ${it.who}`,date:addD(cur,7),start:'09:00',dur:15,cat:'family',done:false,big:false,note:`Cho mượn ngày ${fmtShort(cur)}`,remind:'0',created:now+i,loanWho:it.who};
       putTask(t,true);x.taskId=t.id;
     }
     putSpend(x);
@@ -1547,6 +1541,19 @@ async function initPush(){
   if('serviceWorker' in navigator){
     try{swReg=await navigator.serviceWorker.register('sw.js');if(swReg.pushManager)pushSub=await swReg.pushManager.getSubscription();}catch(e){console.warn('sw',e);}
   }
+  if(pushSub){
+    // Máy đã đăng ký bằng khoá khác (vd khoá cũ đã huỷ) thì huỷ để bật lại bằng khoá mới
+    try{
+      const r=await fetch('/api/vapid-public');const j=await r.json().catch(()=>({}));
+      const cur64=pushSub.options&&pushSub.options.applicationServerKey?btoa(String.fromCharCode(...new Uint8Array(pushSub.options.applicationServerKey))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''):'';
+      const OLD='BBCHLFlG3CdtOTq73U6yV4mBpq_v1r0uNlSxHS0y-USmoB539G8_Gx6Mywz_lybS2VqH7VUU2gPQUAPoFCTCmgg';
+      if((j.key&&cur64&&cur64!==j.key)||cur64===OLD){
+        const id=subId(pushSub);try{await pushSub.unsubscribe();}catch(e){}
+        LREF.child('push/'+id).remove();pushSub=null;
+        if(j.key&&Notification.permission==='granted'){await enablePush(true);}
+      }
+    }catch(e){console.warn(e);}
+  }
   if(pushSub)savePushSub();
   updBell();
 }
@@ -1576,17 +1583,17 @@ function renderNotif(){
   }
   $('nmBody').innerHTML=h;
 }
-async function enablePush(){
+async function enablePush(silent){
   try{
     if(!swReg)swReg=await navigator.serviceWorker.register('sw.js');
     const p=await Notification.requestPermission();
     if(p!=='granted'){renderNotif();toast('Chị chưa cho phép thông báo');return;}
     await navigator.serviceWorker.ready;
     const kr=await fetch('/api/vapid-public');const kj=await kr.json().catch(()=>({}));
-    if(!kj.key){toast('⚠️ Máy chủ chưa cài khoá thông báo (xem trang Cài thông báo)');return;}
+    if(!kj.key){toast('⚠️ Chưa cài khoá trên Vercel. Chị mở trang selami-money.vercel.app/cai-thong-bao.html làm 4 bước nha');return;}
     pushSub=await swReg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(kj.key)});
     savePushSub();updBell();renderNotif();
-    toast('Đã bật thông báo 🔔 Bấm “Gửi thử” để kiểm tra nha');
+    if(!silent)toast('Đã bật thông báo 🔔 Bấm “Gửi thử” để kiểm tra nha');
   }catch(e){console.error(e);toast('⚠️ Chưa bật được: '+esc(e.message));}
 }
 async function testPush(btn){
