@@ -327,6 +327,18 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
 .cat .v{width:58px;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
 .loan{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px dashed var(--line)}
 .loan:last-child{border-bottom:none}
+.spc.plan{background:#eef3ff;color:#3a62c4}
+.pli{display:flex;align-items:center;gap:10px;padding:8px 2px;border-bottom:1px dashed var(--line)}
+.pli:last-child{border-bottom:none}
+.pli .dt{width:44px;text-align:center;border-radius:10px;background:#eef3ff;padding:3px 0;flex-shrink:0;line-height:1.15}
+.pli .dt b{display:block;font-size:15px;color:#3a62c4}
+.pli .dt small{font-size:10px;color:var(--ink2)}
+.pli.due .dt{background:var(--redbg)}.pli.due .dt b{color:var(--red)}
+.pli .d{flex:1;min-width:0;font-weight:500}
+.pli .d small{display:block;color:var(--ink3);font-size:11px;font-weight:400}
+.pli .a{font-weight:700;white-space:nowrap}
+.pli .x{width:26px;height:26px;border-radius:9px;color:var(--ink3)}
+.spi .a.plan{color:#3a62c4}
 .loan .d{flex:1;min-width:0}
 .loan .d small{display:block;color:var(--ink3);font-size:11px}
 /* nhắc nhớ */
@@ -516,6 +528,15 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
           <div class="spprev" id="spPrev"></div>
         </div>
         <div class="card"><div id="spDay"></div></div>
+        <div class="card">
+          <div class="ch">📌 Khoản cần chi <span class="sp"></span><small id="plSum"></small></div>
+          <div class="qa" style="padding-left:12px!important;box-shadow:none">
+            <input id="plInput" placeholder="Thêm khoản cần chi…" oninput="plPreview()" onkeydown="if(event.key==='Enter')plAdd()">
+            <button class="btn sm" onclick="plAdd()">Thêm</button>
+          </div>
+          <div class="spprev" id="plPrev"></div>
+          <div id="plList" style="margin-top:8px"></div>
+        </div>
       </div>
       <div class="jside" style="display:grid;gap:12px">
         <div class="card" id="spMonth"></div>
@@ -1447,6 +1468,42 @@ function collectAll(who){
   const left=loanLeft(who);if(left<=0)return;
   $('spInput').value=`${who} trả ${fmtK(left).replace(',','.')}`;spAdd();
 }
+// ---- Khoản cần chi (type 'plan'): chưa tính là đã tiêu, nhưng giữ sẵn tiền trong tháng ----
+function parsePlan(text){
+  const q=parseQuick(text);              // lấy ngày: 20/12, mai, thứ 6…
+  const hasDate=q.date!==cur||/\d{1,2}\/\d{1,2}|mai|mốt|thứ|t[2-7]\b|cn\b|hôm nay/i.test(text);
+  const items=parseSpend(q.title).filter(i=>!i.bad&&i.type==='spend');
+  return {date:hasDate?q.date:cur,items,bad:!items.length};
+}
+function plPreview(){
+  const v=$('plInput').value.trim();if(!v){$('plPrev').innerHTML='';return;}
+  const p=parsePlan(v);
+  $('plPrev').innerHTML=p.bad?`<span class="spc bad">? chưa thấy số tiền</span>`:p.items.map(i=>`<span class="spc plan">📌 ${fmtShort(p.date)} · ${esc(i.desc)} · ${fmtK(i.amount)}</span>`).join('');
+}
+function plAdd(){
+  const v=$('plInput').value.trim();if(!v)return;
+  const p=parsePlan(v);if(p.bad){toast('Chị gõ kèm số tiền nha');return;}
+  const now=Date.now();
+  p.items.forEach((it,i)=>putSpend({id:'p'+(now+i).toString(36)+Math.random().toString(36).slice(2,5),date:p.date,type:'plan',who:'',desc:it.desc,amount:it.amount,cat:spCat(it.desc)[0],created:now+i}));
+  $('plInput').value='';plPreview();renderAll();
+  toast(`📌 Đã giữ ${fmtK(p.items.reduce((a,i)=>a+i.amount,0))} cho ${fmtShort(p.date)}`);
+}
+function plPaid(id){
+  const x=L.spend[id];if(!x)return;const old=Object.assign({},x);
+  x.type='spend';x.planDate=x.date;x.date=todayS();x.created=Date.now();putSpend(x);renderAll();
+  toast(`Đã chuyển “${esc(x.desc)}” thành chi tiêu hôm nay`,'Hoàn tác',()=>{putSpend(old);renderAll();});
+}
+const plansAll=()=>Object.values(L.spend||{}).filter(x=>x.type==='plan').sort((a,b)=>a.date.localeCompare(b.date)||(a.created||0)-(b.created||0));
+function renderPlans(){
+  const td=todayS(),ps=plansAll().filter(x=>x.date>=addD(td,-60));
+  const sum=ps.filter(x=>x.date>=td.slice(0,8)+'01').reduce((a,x)=>a+x.amount,0);
+  $('plSum').textContent=ps.length?fmtD(ps.reduce((a,x)=>a+x.amount,0)):'';
+  $('plList').innerHTML=ps.length?ps.slice(0,15).map(x=>{const d=parseD(x.date),n=daysBetween(td,x.date),due=n<0;
+    return `<div class="pli ${due?'due':''}"><div class="dt"><b>${d.getDate()}</b><small>Th${d.getMonth()+1}</small></div>
+      <div class="d">${esc(x.desc)}<small>${due?`Quá ${-n} ngày, chưa chi`:n===0?'Hôm nay':n===1?'Ngày mai':`còn ${n} ngày`}</small></div>
+      <span class="a">${fmtD(x.amount)}</span><button class="btn sm ghost" onclick="plPaid('${x.id}')">Đã chi</button><button class="x" onclick="spDel('${x.id}')" title="Xoá">×</button></div>`;}).join('')
+    :`<div class="empty">Chưa có khoản nào</div>`;
+}
 function finPlan(ds){
   const d=parseD(ds),k=`${pad(d.getMonth()+1)}__${d.getFullYear()}`,m=FIN[k];
   if(!m||!m.alloc)return null;
@@ -1457,6 +1514,7 @@ function renderSpend(){
   $('spDayLbl').textContent='· '+fmtLong(cur);
   $('spDay').innerHTML=`<div class="ch">Ngày ${fmtShort(cur)}</div>`+(items.length?items.map(x=>{
     const c=x.type==='spend'?(SPCAT.find(k=>k[0]===x.cat)||['','🧺','Khác']):null;
+    if(x.type==='plan')return `<div class="spi"><div class="e">📌</div><div class="d">${esc(x.desc)}<small>Khoản cần chi, chưa tính vào tiền tiêu</small></div><div class="a plan">${fmtD(x.amount)}</div><button class="btn sm ghost" onclick="plPaid('${x.id}')">Đã chi</button><button class="x" onclick="spDel('${x.id}')" title="Xoá">×</button></div>`;
     const icon=x.type==='lend'?'🤝':x.type==='collect'?'↩️':c[1];
     const lbl=x.type==='lend'?`Cho ${esc(x.who)} mượn`:x.type==='collect'?`${esc(x.who)} trả lại`:esc(x.desc);
     const sub=x.type==='spend'?c[2]:'Không tính vào tiền tiêu';
@@ -1471,9 +1529,11 @@ function renderSpend(){
   const td=todayS(),dim=+last.slice(8),passed=td>last?dim:td<first?0:+td.slice(8),daysLeft=Math.max(0,dim-passed+(td>=first&&td<=last?1:0));
   let h=`<div class="ch">📊 Tháng ${mo+1}/${y}</div><div class="big">${fmtD(tot)}</div>`;
   if(fp&&fp.plan>0){
-    const pct=tot/fp.plan*100,remain=fp.plan-tot;
+    const held=Object.values(L.spend||{}).filter(x=>x.type==='plan'&&x.date>=first&&x.date<=last).reduce((a,x)=>a+x.amount,0);
+    const pct=tot/fp.plan*100,pctH=Math.min(100-Math.min(100,pct),held/fp.plan*100),remain=fp.plan-tot-held;
     h+=`<div class="kv"><span>Kế hoạch chi tiêu (bên Tài chính)</span><b>${fmtD(fp.plan)}</b></div>
-      <div class="bar"><i class="${pct>=100?'over':pct>=80?'warn':''}" style="width:${Math.min(100,pct)}%"></i></div>
+      <div class="bar" style="display:flex"><i class="${pct>=100?'over':pct>=80?'warn':''}" style="width:${Math.min(100,pct)}%"></i><i style="width:${pctH}%;background:repeating-linear-gradient(45deg,#9db4f0 0 5px,#c7d5fa 5px 10px);border-radius:0 99px 99px 0"></i></div>
+      ${held?`<div class="kv"><span>📌 Giữ cho khoản cần chi</span><b style="color:#3a62c4">${fmtD(held)}</b></div>`:''}
       <div class="kv"><span>${remain>=0?'Còn được tiêu':'Đã vượt kế hoạch'}</span><b style="color:${remain>=0?'var(--green)':'var(--red)'}">${fmtD(Math.abs(remain))}</b></div>
       ${remain>0&&daysLeft>0?`<div class="kv"><span>Mỗi ngày còn lại (${daysLeft} ngày)</span><b>${fmtD(remain/daysLeft)}</b></div>`:''}`;
   }else h+=`<div class="kv"><span>Chưa thấy kế hoạch chi tiêu tháng này bên Tài chính</span></div>`;
@@ -1482,6 +1542,7 @@ function renderSpend(){
   const rows=Object.entries(by).sort((a,b)=>b[1]-a[1]);
   if(rows.length)h+=`<div class="cats">${rows.map(([k,v])=>{const c=SPCAT.find(z=>z[0]===k)||['','🧺','Khác'];return `<div class="cat"><span class="n">${c[1]} ${c[2]}</span><span class="t"><i style="width:${v/rows[0][1]*100}%"></i></span><span class="v">${fmtK(v)}</span></div>`;}).join('')}</div>`;
   $('spMonth').innerHTML=h;
+  renderPlans();
   // cho mượn
   const people={};Object.values(L.spend||{}).forEach(x=>{if(!x.who)return;const k=x.who.toLowerCase();people[k]=people[k]||{who:x.who,left:0,since:x.date};people[k].left+=x.type==='lend'?x.amount:x.type==='collect'?-x.amount:0;if(x.type==='lend'&&x.date<people[k].since)people[k].since=x.date;});
   const open=Object.values(people).filter(p=>p.left>0).sort((a,b)=>b.left-a.left);
