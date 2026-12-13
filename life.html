@@ -869,7 +869,7 @@ function renderStrip(){
     const ds=addD(ws,i),d=parseD(ds),ts=tasksOn(ds),done=ts.filter(t=>t.done).length,od=ts.some(isOver);
     const j=L.journal[ds],mood=j&&j.mood?MOODS.find(m=>m.v===j.mood)?.e:'';
     const sd=view==='spend'?spendOn(ds).filter(x=>x.type==='spend').reduce((a,x)=>a+x.amount,0):0;
-    const info=view==='journal'?(mood||(j?'✍️':'')):view==='spend'?(sd?fmtK(sd):''):'';
+    const info=view==='journal'?(mood||(j?'✍️':'')):view==='spend'?(sd?fmtS(sd):''):'';
     const lu=lun(ds);
     h+=`<div class="sd ${ds===cur?'on':''} ${ds===td?'today':''} ${od?'has-od':''}" data-drop="day" data-date="${ds}" onclick="setCur('${ds}')"><b>${WD[d.getDay()]}</b><span>${d.getDate()}</span><em class="${lu.d===1||lu.d===15?'lh':''}">${lunShort(lu)}</em><i>${info}</i></div>`;
   }
@@ -1370,6 +1370,8 @@ function pcan(){
 
 // ================= CHI TIÊU =================
 const fmtK=n=>{const a=Math.abs(n);let t;if(a>=1e6){t=(Math.round(a/1e4)/100).toString().replace('.',',')+'tr';}else if(a>=1000){t=(Math.round(a/100)/10).toString().replace('.',',')+'k';}else t=a+'đ';return (n<0?'-':'')+t;};
+// Số gọn cho thanh ngày: 356.625 → 357k, 1.250.000 → 1,3tr
+const fmtS=n=>n>=1e6?(Math.round(n/1e5)/10).toString().replace('.',',')+'tr':Math.round(n/1000)+'k';
 const fmtD=n=>Math.round(n).toLocaleString('vi-VN')+'đ';
 const SPCAT=[
   ['an','🍜','Ăn uống',/bánh|cơm|phở|bún|mì|miến|cháo|cafe|cà phê|cf|trà|sữa|ăn|uống|nước|kem(?! dưỡng)|lẩu|nướng|gà|bò|cá|rau|trái cây|hoa quả|chè|bia|snack|đồ ăn|grabfood|shopeefood|baemin|highland|starbucks|phúc long|katinat/i],
