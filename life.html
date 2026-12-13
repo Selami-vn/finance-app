@@ -1539,8 +1539,7 @@ function renderSpend(){
     const held=Object.values(L.spend||{}).filter(x=>x.type==='plan'&&x.date>=first&&x.date<=last).reduce((a,x)=>a+x.amount,0);
     const pct=tot/fp.plan*100,pctH=Math.min(100-Math.min(100,pct),held/fp.plan*100),remain=fp.plan-tot-held;
     const inCard=fp.plan-tot;
-    h+=`<div class="incard"><span>💳 Trong thẻ nên còn</span><b style="color:${inCard>=0?'var(--ink)':'var(--red)'}">${fmtD(inCard)}</b>
-        <small>${held?`= giữ ${fmtD(held)} + ${remain>=0?'còn tiêu được':'vượt'} ${fmtD(Math.abs(remain))}`:''}</small></div>
+    h+=`<div class="incard"><span>💳 Trong thẻ nên còn</span><b style="color:${inCard>=0?'var(--ink)':'var(--red)'}">${fmtD(inCard)}</b></div>
       <div class="kv"><span>Tổng tháng (chi tiêu + hụi)</span><b>${fmtD(fp.plan)}</b></div>
       <div class="bar" style="display:flex"><i class="${pct>=100?'over':pct>=80?'warn':''}" style="width:${Math.min(100,pct)}%"></i><i style="width:${pctH}%;background:repeating-linear-gradient(45deg,#9db4f0 0 5px,#c7d5fa 5px 10px);border-radius:0 99px 99px 0"></i></div>
       ${held?`<div class="kv"><span>📌 Giữ cho khoản cần chi</span><b style="color:#3a62c4">${fmtD(held)}</b></div>`:''}
