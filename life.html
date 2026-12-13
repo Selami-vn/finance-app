@@ -1534,7 +1534,7 @@ function renderSpend(){
   const ms=Object.values(L.spend||{}).filter(x=>x.type==='spend'&&x.date>=first&&x.date<=last);
   const tot=ms.reduce((a,x)=>a+x.amount,0),fp=finPlan(cur);
   const td=todayS(),dim=+last.slice(8),passed=td>last?dim:td<first?0:+td.slice(8),daysLeft=Math.max(0,dim-passed+(td>=first&&td<=last?1:0));
-  let h=`<div class="ch">📊 Tháng ${mo+1}/${y}</div><div class="big">${fmtD(tot)}</div>`;
+  let h=`<div class="ch">📊 Tháng ${mo+1}/${y}</div><div style="font-size:12.5px;color:var(--ink2)">Đã chi tiêu</div><div class="big">${fmtD(tot)}</div>`;
   if(fp&&fp.plan>0){
     const held=Object.values(L.spend||{}).filter(x=>x.type==='plan'&&x.date>=first&&x.date<=last).reduce((a,x)=>a+x.amount,0);
     const pct=tot/fp.plan*100,pctH=Math.min(100-Math.min(100,pct),held/fp.plan*100),remain=fp.plan-tot-held;
