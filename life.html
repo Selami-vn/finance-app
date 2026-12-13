@@ -1418,8 +1418,9 @@ const capName=s=>s.trim().replace(/\s+/g,' ').replace(/(^|\s)\S/g,c=>c.toUpperCa
 function parseSpend(text){
   const out=[];
   const AMT='(\\d+(?:[.,]\\d+)*\\s*(?:tr|triệu|củ)\\s*\\d*|\\d+(?:[.,]\\d+)*\\s*(?:k|nghìn|ngàn|đ|vnd)?)';
+  // số tiền phải đứng riêng sau dấu cách (A3, 3esim là chữ, không phải tiền)
   for(const piece of text.split(/[\n;]+|,(?!\d)/)){
-    const re=new RegExp('(.*?)\\s*'+AMT+'(?=\\s|$)','gi');let m,last=0;const p=piece.trim();if(!p)continue;
+    const re=new RegExp('(.*?)(?:^|\\s+)'+AMT+'(?=\\s|$)','gi');let m,last=0;const p=piece.trim();if(!p)continue;
     while((m=re.exec(p))&&m[0]){
       const desc=m[1].trim(),amount=parseMoney(m[2]);last=re.lastIndex;
       if(!desc||amount==null||!amount){if(desc||m[2])out.push({bad:true,desc:(desc+' '+m[2]).trim()});continue;}
