@@ -1516,6 +1516,8 @@ function renderSpendSection(key,md,chiEff){
     </div>`).join('');
 
   const spendExpanded=_expandState[key+'_spend']===true;
+  // Từ tháng 12/2026 chi tiêu ghi bên Cuộc sống, nên ẩn mục này (các tháng trước vẫn giữ)
+  {const km=String(key).match(/(\d+)\D+(\d{4})/);if(km&&(+km[2]*12+ +km[1])>=2026*12+12){document.getElementById('spendSection').innerHTML='';return;}}
   document.getElementById('spendSection').innerHTML=`
     <div class="card ${cls}">
       <div style="display:flex;align-items:center;justify-content:space-between;cursor:pointer" onclick="toggleSpendSection('${key}')">
