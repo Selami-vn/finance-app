@@ -326,6 +326,8 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
 .incard small:empty{display:none}
 .cats{display:grid;gap:6px;margin-top:10px}
 .cat{display:flex;align-items:center;gap:8px;font-size:12.5px}
+.cat{border-radius:8px;padding:2px 4px;margin:0 -4px}
+.cat:hover{background:#fff6f9}
 .cat .n{width:86px;flex-shrink:0}
 .cat .t{flex:1;height:7px;border-radius:99px;background:#f6eef2;overflow:hidden}
 .cat .t i{display:block;height:100%;background:var(--accent);border-radius:99px;opacity:.75}
@@ -631,6 +633,12 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
   </div>
 </div>
 
+<div class="mbg" id="cm" onclick="if(event.target===this)this.classList.remove('open')">
+  <div class="modal">
+    <h3><span id="cmTitle"></span><button onclick="$('cm').classList.remove('open')" aria-label="Đóng">×</button></h3>
+    <div id="cmBody"></div>
+  </div>
+</div>
 <div id="picker" onclick="event.stopPropagation()"></div>
 <div id="alerts"></div>
 <div id="toasts"></div>
@@ -1516,6 +1524,15 @@ function finPlan(ds){
   if(!m||!m.alloc)return null;
   return {chi:(+m.alloc.chi||0)+(+m.carryOver||0),hui:+m.alloc.hui||0,plan:(+m.alloc.chi||0)+(+m.alloc.hui||0)+(+m.carryOver||0),fin:(m.spent||[]).filter(x=>x&&x.type!=='debt_collect').reduce((a,x)=>a+(+x.amount||0),0)};
 }
+function openCat(k){
+  const d=parseD(cur),first=ymd(new Date(d.getFullYear(),d.getMonth(),1)),last=ymd(new Date(d.getFullYear(),d.getMonth()+1,0));
+  const xs=Object.values(L.spend||{}).filter(x=>x.type==='spend'&&(x.cat||'khac')===k&&x.date>=first&&x.date<=last).sort((a,b)=>b.date.localeCompare(a.date)||(b.created||0)-(a.created||0));
+  const c=SPCAT.find(z=>z[0]===k)||['','🧺','Khác'];
+  $('cmTitle').textContent=`${c[1]} ${c[2]} · tháng ${d.getMonth()+1}`;
+  $('cmBody').innerHTML=(xs.length?xs.map(x=>`<div class="spi" onclick="$('cm').classList.remove('open');setCur('${x.date}')" style="cursor:pointer"><div class="e">${c[1]}</div><div class="d">${esc(x.desc)}<small>${fmtShort(x.date)}</small></div><div class="a">${fmtD(x.amount)}</div></div>`).join(''):`<div class="empty">Trống</div>`)
+    +`<div class="sptot"><span>${xs.length} khoản</span><b>${fmtD(xs.reduce((a,x)=>a+x.amount,0))}</b></div>`;
+  $('cm').classList.add('open');
+}
 function renderSpend(){
   const items=spendOn(cur),sp=items.filter(x=>x.type==='spend'),dayTot=sp.reduce((a,x)=>a+x.amount,0);
   $('spDayLbl').textContent='· '+fmtLong(cur);
@@ -1546,10 +1563,10 @@ function renderSpend(){
       <div class="kv"><span>${remain>=0?'Còn được tiêu':'Đã vượt kế hoạch'}</span><b style="color:${remain>=0?'var(--green)':'var(--red)'}">${fmtD(Math.abs(remain))}</b></div>
       ${remain>0&&daysLeft>0?`<div class="kv"><span>Mỗi ngày còn lại (${daysLeft} ngày)</span><b>${fmtD(remain/daysLeft)}</b></div>`:''}`;
   }else h+=`<div class="kv"><span>Chưa thấy kế hoạch chi tiêu tháng này bên Tài chính</span></div>`;
-  if(passed>0)h+=`<div class="kv"><span>Trung bình mỗi ngày</span><b>${fmtD(tot/passed)}</b></div>`;
+  if(passed>0)h+=`<div class="kv"><span>Trung bình mỗi ngày đã tiêu</span><b>${fmtD(tot/passed)}</b></div>`;
   const by={};ms.forEach(x=>{by[x.cat||'khac']=(by[x.cat||'khac']||0)+x.amount;});
   const rows=Object.entries(by).sort((a,b)=>b[1]-a[1]);
-  if(rows.length)h+=`<div class="cats">${rows.map(([k,v])=>{const c=SPCAT.find(z=>z[0]===k)||['','🧺','Khác'];return `<div class="cat"><span class="n">${c[1]} ${c[2]}</span><span class="t"><i style="width:${v/rows[0][1]*100}%"></i></span><span class="v">${fmtK(v)}</span></div>`;}).join('')}</div>`;
+  if(rows.length)h+=`<div class="cats">${rows.map(([k,v])=>{const c=SPCAT.find(z=>z[0]===k)||['','🧺','Khác'];return `<div class="cat" onclick="openCat('${k}')" style="cursor:pointer"><span class="n">${c[1]} ${c[2]}</span><span class="t"><i style="width:${v/rows[0][1]*100}%"></i></span><span class="v">${fmtK(v)}</span></div>`;}).join('')}</div>`;
   $('spMonth').innerHTML=h;
   renderPlans();
   // cho mượn
