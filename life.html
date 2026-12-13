@@ -338,7 +338,9 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
 .pli .dt{width:44px;text-align:center;border-radius:10px;background:#eef3ff;padding:3px 0;flex-shrink:0;line-height:1.15}
 .pli .dt b{display:block;font-size:15px;color:#3a62c4}
 .pli .dt small{font-size:10px;color:var(--ink2)}
-.pli.due .dt{background:var(--redbg)}.pli.due .dt b{color:var(--red)}
+.pli.due .d small{color:var(--red)}
+.loan .x{width:24px;height:24px;border-radius:8px;color:var(--ink3);flex-shrink:0}
+#plPrev{margin-top:6px}
 .pli .d{flex:1;min-width:0;font-weight:500}
 .pli .d small{display:block;color:var(--ink3);font-size:11px;font-weight:400}
 .pli .a{font-weight:700;white-space:nowrap}
@@ -533,18 +535,18 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
           <div class="spprev" id="spPrev"></div>
         </div>
         <div class="card"><div id="spDay"></div></div>
+      </div>
+      <div class="jside" style="display:grid;gap:12px">
+        <div class="card" id="spMonth"></div>
         <div class="card">
           <div class="ch">📌 Khoản cần chi <span class="sp"></span><small id="plSum"></small></div>
-          <div class="qa" style="padding-left:12px!important;box-shadow:none">
-            <input id="plInput" placeholder="Thêm khoản cần chi…" oninput="plPreview()" onkeydown="if(event.key==='Enter')plAdd()">
+          <div class="qa" style="padding:4px 4px 4px 10px!important;box-shadow:none;border-radius:12px">
+            <input id="plInput" style="font-size:13.5px;padding:6px 0" placeholder="Thêm khoản cần chi…" oninput="plPreview()" onkeydown="if(event.key==='Enter')plAdd()">
             <button class="btn sm" onclick="plAdd()">Thêm</button>
           </div>
           <div class="spprev" id="plPrev"></div>
           <div id="plList" style="margin-top:8px"></div>
         </div>
-      </div>
-      <div class="jside" style="display:grid;gap:12px">
-        <div class="card" id="spMonth"></div>
         <div class="card" id="spLoans"></div>
       </div>
     </div>
@@ -1505,9 +1507,8 @@ function renderPlans(){
   const sum=ps.filter(x=>x.date>=td.slice(0,8)+'01').reduce((a,x)=>a+x.amount,0);
   $('plSum').textContent=ps.length?fmtD(ps.reduce((a,x)=>a+x.amount,0)):'';
   $('plList').innerHTML=ps.length?ps.slice(0,15).map(x=>{const d=parseD(x.date),n=daysBetween(td,x.date),due=n<0;
-    return `<div class="pli ${due?'due':''}"><div class="dt"><b>${d.getDate()}</b><small>Th${d.getMonth()+1}</small></div>
-      <div class="d">${esc(x.desc)}<small>${due?`Quá ${-n} ngày, chưa chi`:n===0?'Hôm nay':n===1?'Ngày mai':`còn ${n} ngày`}</small></div>
-      <span class="a">${fmtD(x.amount)}</span><button class="btn sm ghost" onclick="plPaid('${x.id}')">Đã chi</button><button class="x" onclick="spDel('${x.id}')" title="Xoá">×</button></div>`;}).join('')
+    return `<div class="loan pli ${due?'due':''}"><div class="d"><b>${esc(x.desc)}</b><small>${d.getDate()}/${d.getMonth()+1} · ${due?`quá ${-n} ngày`:n===0?'hôm nay':n===1?'ngày mai':`còn ${n} ngày`}</small></div>
+      <b>${fmtD(x.amount)}</b><button class="btn sm ghost" onclick="plPaid('${x.id}')">Đã chi</button><button class="x" onclick="spDel('${x.id}')" title="Xoá">×</button></div>`;}).join('')
     :`<div class="empty">Chưa có khoản nào</div>`;
 }
 function finPlan(ds){
@@ -1540,7 +1541,7 @@ function renderSpend(){
     const inCard=fp.plan-tot;
     h+=`<div class="incard"><span>💳 Trong thẻ nên còn</span><b style="color:${inCard>=0?'var(--ink)':'var(--red)'}">${fmtD(inCard)}</b>
         <small>${held?`= giữ ${fmtD(held)} + ${remain>=0?'còn tiêu được':'vượt'} ${fmtD(Math.abs(remain))}`:''}</small></div>
-      <div class="kv"><span>Tổng tháng (chi tiêu ${fmtK(fp.chi)} + hụi ${fmtK(fp.hui)})</span><b>${fmtD(fp.plan)}</b></div>
+      <div class="kv"><span>Tổng tháng (chi tiêu + hụi)</span><b>${fmtD(fp.plan)}</b></div>
       <div class="bar" style="display:flex"><i class="${pct>=100?'over':pct>=80?'warn':''}" style="width:${Math.min(100,pct)}%"></i><i style="width:${pctH}%;background:repeating-linear-gradient(45deg,#9db4f0 0 5px,#c7d5fa 5px 10px);border-radius:0 99px 99px 0"></i></div>
       ${held?`<div class="kv"><span>📌 Giữ cho khoản cần chi</span><b style="color:#3a62c4">${fmtD(held)}</b></div>`:''}
       <div class="kv"><span>${remain>=0?'Còn được tiêu':'Đã vượt kế hoạch'}</span><b style="color:${remain>=0?'var(--green)':'var(--red)'}">${fmtD(Math.abs(remain))}</b></div>
