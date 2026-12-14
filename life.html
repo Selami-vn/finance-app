@@ -724,14 +724,9 @@ function checkPw(){
   if(v===PIN){sessionStorage.setItem('selami_auth','1');unlock();}
   else{$('pwErr').textContent='Mật khẩu không đúng';$('pwInput').value='';setTimeout(()=>$('pwErr').textContent='',2000);}
 }
-function unlock(){$('pw').style.display='none';startSync();initAutoLock();initPush();}
+function unlock(){$('pw').style.display='none';startSync();initPush();}
 function lockApp(){try{flushJournal();}catch(e){}sessionStorage.removeItem('selami_auth');location.replace('index.html?to=life');}
-let _lockT=null;
-function initAutoLock(){
-  const reset=()=>{clearTimeout(_lockT);_lockT=setTimeout(lockApp,5*60*1000);};
-  ['click','keydown','touchstart','scroll','pointermove'].forEach(ev=>document.addEventListener(ev,reset,{passive:true}));
-  reset();
-}
+// Không còn tự khoá: chỉ khoá khi bấm bông hoa trên header
 
 // ================= ĐỒNG BỘ FIREBASE =================
 let syncing=false;

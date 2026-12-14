@@ -2745,14 +2745,12 @@ function seedData(){
 // ── INIT ──
 
 // ── PASSWORD ──
-let _autoLockOn=false;
 function unlockApp(){
   sessionStorage.setItem('selami_auth','1');
   // Mở khoá xong: lần trước đang ở chế độ Cuộc sống thì quay lại đó
   try{if(new URLSearchParams(location.search).get('to')==='life'||localStorage.getItem('selami_mode')==='life'){location.replace('life.html');return;}}catch(e){}
   document.getElementById('pwScreen').style.display='none';
   loadAndInit();
-  if(!_autoLockOn){_autoLockOn=true;initAutoLock();}else resetLockTimer();
 }
 function checkPw(){
   const val=document.getElementById('pwInput').value;
@@ -2812,15 +2810,7 @@ function loadAndInit(){
   });
 }
 
-// ── AUTO LOCK sau 5 phút không thao tác ──
-const LOCK_TIMEOUT = 3 * 60 * 1000; // 3 phút
-let _lockTimer = null;
-
-function resetLockTimer(){
-  clearTimeout(_lockTimer);
-  _lockTimer = setTimeout(lockApp, LOCK_TIMEOUT);
-}
-
+// ── KHOÁ APP: chỉ khoá khi bấm bông hoa trên header (không còn tự khoá) ──
 function lockApp(manual){
   const pw=document.getElementById('pwScreen');
   if(pw.style.display!=='none'&&getComputedStyle(pw).display!=='none')return; // đang khoá sẵn rồi
@@ -2831,14 +2821,7 @@ function lockApp(manual){
   if(window._pwAnimStart)window._pwAnimStart();
   document.getElementById('pwInput').value='';
   document.getElementById('pwErr').textContent='';
-  document.getElementById('pwSub').textContent=manual?'Nhập mật khẩu để tiếp tục':'Màn hình đã khoá sau 3 phút không thao tác';
-}
-
-function initAutoLock(){
-  ['click','keydown','touchstart','scroll','mousemove'].forEach(ev=>{
-    document.addEventListener(ev, resetLockTimer, {passive:true});
-  });
-  resetLockTimer();
+  document.getElementById('pwSub').textContent='Nhập mật khẩu để tiếp tục';
 }
 
 function hdateText(){const d=new Date(),W=['Chủ nhật','Thứ Hai','Thứ Ba','Thứ Tư','Thứ Năm','Thứ Sáu','Thứ Bảy'];return `${W[d.getDay()]}, ${d.getDate()} tháng ${d.getMonth()+1}`;}
@@ -2847,7 +2830,6 @@ function checkAuth(){
     try{localStorage.setItem('selami_mode','fin');}catch(e){}
     document.getElementById('pwScreen').style.display='none';
     loadAndInit();
-    _autoLockOn=true;initAutoLock();
   }
 }
 
