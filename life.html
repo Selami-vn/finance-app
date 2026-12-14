@@ -144,7 +144,8 @@ a{color:inherit}
 }
 .tlwrap{max-height:70vh;overflow-y:auto;overscroll-behavior:contain;border-radius:12px;margin:0 -6px;padding:0 6px}
 @media(min-width:900px){.tlwrap{max-height:calc(100vh - 270px);min-height:420px}}
-.tl{position:relative;margin:10px 0 6px}
+.tl{position:relative;margin:10px 0 6px;cursor:cell}
+.tl .blk,.tl .nmk,.tl .nml{cursor:pointer}
 .hr{position:absolute;left:0;right:0;border-top:1px solid var(--line)}
 .hr span{position:absolute;left:0;top:-8px;font-size:10.5px;color:var(--ink3);width:44px;font-variant-numeric:tabular-nums}
 .hr.half{left:50px;border-top:1px dashed rgba(59,51,80,.05)}
@@ -1121,20 +1122,27 @@ function parseQuick(s){
     let y=m[3]?(+m[3]<100?2000+(+m[3]):+m[3]):parseD(td).getFullYear();
     let ds=`${y}-${pad(mo)}-${pad(d)}`;if(!m[3]&&ds<td)ds=`${y+1}-${pad(mo)}-${pad(d)}`;date=ds;});
   take(/\s(lúc|vào lúc)(?=\s)/i,()=>{});
-  // thời lượng
-  take(/\s(\d+)\s*(p|ph|phút)(?=\s)/i,m=>{dur=+m[1];});
-  take(/\s(\d+(?:[.,]\d+)?)\s*(tiếng|giờ)(?=\s)/i,m=>{dur=Math.round(parseFloat(m[1].replace(',','.'))*60);});
-  // giờ
-  const tm=[...x.matchAll(/\s(\d{1,2})(?:h|:)(\d{2})?(?=\s)/gi)];
-  for(const m of tm){
-    const h=+m[1],mi=+(m[2]||0);
-    if(!start&&h<24&&mi<60&&!(h<=4&&!m[2]&&tm.length>1&&!pod)){
-      if(h<=4&&!m[2]&&tm.length===1&&!dur&&!pod)dur=h*60;else start=`${pad(h)}:${pad(mi)}`;
-      x=x.replace(m[0],' ');
-    }else if(!dur&&!m[2]&&h<=8){dur=h*60;x=x.replace(m[0],' ');}
+  // Giờ: 9h, 9:00, 9g → 9:00 · 9r, 9h30, 9g30, 9h rưỡi, 9 giờ rưỡi → 9:30
+  const MK='(?:\\s*(?:h|g|:)\\s*(\\d{2})(?:p|ph|phút)?|\\s*(?:h|g|giờ)\\s*(rưỡi)|\\s*(r)|\\s*(h|g))';
+  const toMin=(h,mi,half)=>{h=+h;mi=mi?+mi:(half?30:0);return h<24&&mi<60?h*60+mi:null;};
+  const hm=v=>pad(Math.floor(v/60))+':'+pad(v%60);
+  // Khoảng giờ: 9h-10h, 9:00-10:00, 9-10h, 9h30 đến 11h, 20h–21h (ít nhất một bên phải có h/g/:/r)
+  const rg=x.match(new RegExp('\\s(?:từ\\s)?(\\d{1,2})'+MK+'?\\s*(?:-|–|—|~|đến|tới)\\s*(\\d{1,2})'+MK+'?(?=[\\s,.;])','i'));
+  if(rg&&(rg[2]||rg[3]||rg[4]||rg[5]||rg[7]||rg[8]||rg[9]||rg[10])){
+    const a=toMin(rg[1],rg[2],rg[3]||rg[4]),b=toMin(rg[6],rg[7],rg[8]||rg[9]);
+    if(a!=null&&b!=null){start=hm(a);let d=b-a;if(d<=0)d+=12*60;if(d<=0||d>16*60)d=60;dur=d;x=x.replace(rg[0],' ');}
+  }
+  // Thời lượng: 30p, 45 phút, 1 tiếng, 1 tiếng rưỡi, 1.5 tiếng, 2 giờ, 1 tiếng 30p
+  take(/\s(\d+(?:[.,]\d+)?)\s*(?:tiếng|giờ(?!\s*rưỡi))(?:\s*(rưỡi)|\s*(\d{1,2})\s*(?:p|ph|phút))?(?=[\s,.;])/i,m=>{dur=Math.round(parseFloat(m[1].replace(',','.'))*60)+(m[2]?30:0)+(m[3]?+m[3]:0);});
+  take(/\s(\d+)\s*(?:p|ph|phút)(?=[\s,.;])/i,m=>{dur=+m[1];});
+  // Giờ đơn
+  if(!start){
+    const sm=x.match(new RegExp('\\s(\\d{1,2})'+MK+'(?=[\\s,.;])','i'));
+    if(sm){const a=toMin(sm[1],sm[2],sm[3]||sm[4]);if(a!=null){start=hm(a);x=x.replace(sm[0],' ');}}
   }
   // giờ sau buổi: "3h chiều", "chiều 3h"
   if(!pod)take(/\s(sáng|trưa|chiều|tối)(?=\s)/i,m=>{pod=m[1].toLowerCase();});
+  if(start&&!pod){const h=+start.slice(0,2);if(h>=1&&h<=5)start=pad(h+12)+start.slice(2);} // 3h gọi khách = 15:00
   if(start&&pod){let h=+start.slice(0,2);if((pod==='chiều'||pod==='tối')&&h<12)h+=12;if(pod==='trưa'&&h<5)h+=12;start=pad(h)+start.slice(2);}
   let title=x.replace(/\s+/g,' ').replace(/^[,\s]+|[,\s]+$/g,'').trim();
   title=title.charAt(0).toUpperCase()+title.slice(1);
@@ -1167,10 +1175,10 @@ function scrollTo2(t){requestAnimationFrame(()=>{const w=$('tlwrap');if(w)w.scro
 // ---- modal ----
 let editId=null,fCat='work',fDaysSel=[],fKind='';
 function setFKind(){fKind='';}
-function newTask(date,start){openTask(null,{date:date||cur,start:start||''});}
+function newTask(date,start,dur){openTask(null,{date:date||cur,start:start||'',dur});}
 function clickTask(e,id){if(Date.now()-justDragged<350)return;openTask(id);}
 function openTask(id,preset){
-  editId=id;const t=id?getT(id):{title:'',date:preset.date,start:preset.start,dur:60,cat:qaCat,big:false,remind:'10',note:''};
+  editId=id;const t=id?getT(id):{title:'',date:preset.date,start:preset.start,dur:preset.dur||60,cat:qaCat,big:false,remind:'10',note:''};
   if(!t)return;
   $('tmTitle').textContent=t.rep?'Sửa việc lặp lại':id?'Sửa việc':'Việc mới';
   $('fRep').value=t.rep?t.freq:'';fDaysSel=t.rep&&t.days?t.days.slice():[];
@@ -1314,7 +1322,7 @@ function pm(e){
   }
   e.preventDefault();moveDrag();
 }
-document.addEventListener('touchmove',e=>{if(drag&&drag.started)e.preventDefault();},{passive:false});
+document.addEventListener('touchmove',e=>{if((drag&&drag.started)||(mk&&mk.on))e.preventDefault();},{passive:false});
 document.addEventListener('contextmenu',e=>{if(drag||e.target.closest('.tc,.blk,.chip'))e.preventDefault();});
 function beginDrag(){
   drag.started=true;document.body.classList.add('dragging');
@@ -1398,6 +1406,53 @@ function pcan(){
   if(!drag)return;clearTimeout(drag.timer);offL();
   const d=drag;drag=null;if(d.started){endDragUI(d);renderAll();}
 }
+
+// ---- Kéo trên chỗ trống của lịch trong ngày để tạo việc (như Google Calendar) ----
+// Chuột: bấm giữ rồi kéo. Điện thoại: chạm giữ một chút rồi kéo; chạm nhẹ = tạo việc 1 tiếng tại giờ đó.
+let mk=null;
+function tlMin(y){const r=$('timeline').getBoundingClientRect();return clamp(START_H*60+(y-r.top)/HPX*60,START_H*60,END_H*60);}
+function mkShow(){
+  const pv=$('prev');if(!pv||!mk)return;
+  const a=Math.min(mk.m0,mk.m1),b=Math.max(mk.m0,mk.m1);
+  pv.style.display='block';pv.style.top=((a-START_H*60)/60*HPX)+'px';pv.style.height=Math.max((b-a)/60*HPX-2,20)+'px';
+  pv.querySelector('b').textContent=`${m2t(a)} – ${m2t(b)} · ${durTxt(b-a)}`;
+}
+function mkMove(e){
+  if(!mk)return;
+  const dist=Math.hypot(e.clientX-mk.sx,e.clientY-mk.sy);
+  if(!mk.on){
+    if(mk.touch){if(dist>9)mkOff();return;}   // vuốt = cuộn lịch bình thường
+    if(dist<4)return;mk.on=true;document.body.classList.add('dragging');
+  }
+  e.preventDefault();
+  const m=tlMin(e.clientY);
+  mk.m1=m>=mk.m0?Math.max(mk.m0+15,Math.ceil(m/15)*15):Math.min(mk.m0-15,Math.floor(m/15)*15);
+  mk.m1=clamp(mk.m1,START_H*60,END_H*60);
+  const w=$('tlwrap'),r=w.getBoundingClientRect();
+  if(e.clientY<r.top+30)w.scrollTop-=12;else if(e.clientY>r.bottom-30)w.scrollTop+=12;
+  mkShow();
+}
+function mkUp(){
+  if(!mk)return;const k=mk;mkOff();
+  if(!k.on&&!k.tap)return;
+  let a=Math.min(k.m0,k.m1),b=Math.max(k.m0,k.m1);
+  if(!k.on){a=k.m0;b=Math.min(a+60,END_H*60);}
+  if(b-a<15)b=a+15;
+  newTask(cur,m2t(a),b-a);
+}
+function mkOff(){
+  if(mk)clearTimeout(mk.timer);mk=null;document.body.classList.remove('dragging');
+  const pv=$('prev');if(pv)pv.style.display='none';
+  removeEventListener('pointermove',mkMove);removeEventListener('pointerup',mkUp);removeEventListener('pointercancel',mkOff);
+}
+$('timeline').addEventListener('pointerdown',e=>{
+  if(e.button||drag||mk||e.target.closest('.blk,.nmk,.nml,button'))return;
+  const m0=clamp(Math.floor(tlMin(e.clientY)/15)*15,START_H*60,END_H*60-15);
+  mk={m0,m1:m0+60,sx:e.clientX,sy:e.clientY,touch:e.pointerType!=='mouse',on:false,tap:e.pointerType!=='mouse'};
+  if(mk.touch)mk.timer=setTimeout(()=>{if(mk&&!mk.on){mk.on=true;mk.m1=mk.m0+30;navigator.vibrate&&navigator.vibrate(12);mkShow();}},350);
+  else mk.tap=true;
+  addEventListener('pointermove',mkMove,{passive:false});addEventListener('pointerup',mkUp);addEventListener('pointercancel',mkOff);
+});
 
 // ================= CHI TIÊU =================
 const fmtK=n=>{const a=Math.abs(n);let t;if(a>=1e6){t=(Math.round(a/1e4)/100).toString().replace('.',',')+'tr';}else if(a>=1000){t=(Math.round(a/100)/10).toString().replace('.',',')+'k';}else t=a+'đ';return (n<0?'-':'')+t;};
