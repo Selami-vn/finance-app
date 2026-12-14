@@ -495,7 +495,7 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
   <!-- ===== NGÀY ===== -->
   <section class="view on" id="v-day">
     <div class="qa">
-      <input id="qaInput" placeholder="Thêm việc…" onkeydown="if(event.key==='Enter')quickAdd()">
+      <input id="qaInput" placeholder="Thêm việc…" onkeydown="if(event.key==='Enter'&&!event.isComposing&&event.keyCode!==229)quickAdd()">
       <button class="btn sm" onclick="quickAdd()">＋ Thêm</button>
     </div>
     <div class="qcats" id="qaCats"></div>
@@ -743,12 +743,21 @@ function startSync(){
     $('loading').style.display='none';
     if(drag&&drag.started){pendingRender=true;return;}
     renderAll();
-    if(first){fillJournal(true);scrollTimeline();nudgeOverdue();}
+    if(first){fixUntimed();fillJournal(true);scrollTimeline();nudgeOverdue();}
     checkReminders();
   },err=>{
     console.error(err);
     $('loadMsg').innerHTML='⚠️ Không đọc được dữ liệu.<br><small>'+esc(err.message)+'</small>';
   });
+}
+// Việc cũ gõ giờ trong tên mà chưa được xếp giờ (vd "Tập yoga 20h-21h") → tự tách giờ ra, xếp lên lịch
+function fixUntimed(){
+  Object.values(L.tasks).forEach(t=>{
+    if(!t||t.start||t.done||t.kind||!t.title)return;
+    const p=parseQuick(t.title);
+    if(p.start&&p.title&&p.title!==t.title){putTask(Object.assign({},t,{title:p.title,start:p.start,dur:p.dur||60,remind:t.remind||'10'}),true);}
+  });
+  renderAll();
 }
 function clean(o){return JSON.parse(JSON.stringify(o));}
 function putTask(t,silent){
