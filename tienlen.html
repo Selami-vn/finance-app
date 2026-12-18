@@ -186,6 +186,16 @@ let S;
 function boot(){
   let saved=null;try{saved=JSON.parse(localStorage.getItem(KEY))}catch(e){}
   S=Object.assign(structuredClone(def),saved||{});
+  // Số đang có lúc 21:57 ngày 18/12 (chị Mỹ nhờ nhập): thêm một lần thành ván "mang sang"
+  try{
+    if(!localStorage.getItem('tienlen-seed-1812')){
+      const want={'mỹ':28,'tài':-6,'cụi':-30,'thanh':8}, fb=[28,-6,-30,8];
+      let d=S.names.map(n=>want[String(n).normalize('NFC').trim().toLowerCase()]);
+      if(d.some(v=>v===undefined))d=fb;
+      S.rounds.unshift({d,n:'Số đang có lúc 21:57, mang sang',t:Date.parse('2026-12-18T21:57:00+07:00')});
+      localStorage.setItem('tienlen-seed-1812','1');
+    }
+  }catch(e){}
   render();
 }
 function store(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
