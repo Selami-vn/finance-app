@@ -672,6 +672,60 @@ firebase.initializeApp({databaseURL:"https://selami-money-default-rtdb.asia-sout
 const db=firebase.database();
 const LREF=db.ref('life'); // nhánh riêng, không đụng dữ liệu tài chính (vi6)
 
+// ── Hoàn tác bằng Cmd+Z / Ctrl+Z (máy tính) ──
+// Mỗi lần chị bấm/gõ là một thao tác; ghi lại giá trị CŨ của mọi chỗ bị ghi trong thao tác đó,
+// Cmd+Z ghi trả lại đúng giá trị cũ. Nhật ký và cài thông báo không tính.
+let _shadow={},_undoing=false,_gest=0,_gestAt=-1e9,_typedLife=false;
+const _uStack=[],U_MAX=30,U_SKIP=/^(journal|push)(\/|$)/;
+const _uGet=p=>p.split('/').reduce((o,k)=>o==null?undefined:o[k],_shadow);
+function _uRecord(path){
+  if(_undoing||U_SKIP.test(path))return;
+  if(performance.now()-_gestAt>2000)return; // ghi tự động, không phải chị vừa bấm → bỏ qua
+  let g=_uStack[_uStack.length-1];
+  if(!g||g.gid!==_gest){g={gid:_gest,ops:[]};_uStack.push(g);if(_uStack.length>U_MAX)_uStack.shift();}
+  if(!g.ops.some(o=>o.path===path)){const v=_uGet(path);g.ops.push({path,prev:v===undefined?null:JSON.parse(JSON.stringify(v))});}
+  _typedLife=false;
+}
+{const _child=LREF.child.bind(LREF);
+ LREF.child=function(path){
+   const r=_child(path),set=r.set.bind(r),rem=r.remove.bind(r);
+   r.set=v=>{_uRecord(path);return set(v);};
+   r.remove=()=>{_uRecord(path);return rem();};
+   return r;
+ };}
+['pointerdown','pointerup','keydown'].forEach(ev=>document.addEventListener(ev,e=>{
+  if(ev==='keydown'&&(e.metaKey||e.ctrlKey))return;
+  _gest++;_gestAt=performance.now();
+},true));
+function _uLabel(g){
+  for(const o of g.ops){
+    const x=o.prev||_uGet(o.path);if(!x||typeof x!=='object')continue;
+    if(o.path.startsWith('spend/'))return x.type==='lend'?`cho ${x.who} mượn`:x.type==='collect'?`${x.who} trả`:x.desc;
+    if(o.path.startsWith('tasks/')||o.path.startsWith('repeats/'))return x.title;
+  }
+  return '';
+}
+function lifeUndo(){
+  const pw=document.getElementById('pw');if(pw&&getComputedStyle(pw).display!=='none')return;
+  const g=_uStack.pop();if(!g){toast('Không còn gì để hoàn tác');return;}
+  const label=_uLabel(g);
+  _undoing=true;
+  try{g.ops.slice().reverse().forEach(o=>{const r=LREF.child(o.path);const pr=o.prev===null?r.remove():r.set(o.prev);if(pr&&pr.catch)pr.catch(e=>toast('⚠️ Chưa hoàn tác được: '+e.message));});}
+  finally{_undoing=false;}
+  toast('↩ Đã hoàn tác'+(label?`: “${esc(label)}”`:'')+(_uStack.length?` · còn ${_uStack.length} bước`:''));
+}
+document.addEventListener('focusin',()=>{_typedLife=false;});
+document.addEventListener('input',e=>{if(e.target&&e.target.matches&&e.target.matches('input,textarea'))_typedLife=true;},true);
+document.addEventListener('keydown',e=>{
+  if(!(e.metaKey||e.ctrlKey)||e.shiftKey||e.altKey)return;
+  if(e.code!=='KeyZ'&&String(e.key).toLowerCase()!=='z')return;
+  const a=document.activeElement;
+  const inField=!!a&&(a.isContentEditable||a.matches('textarea,input:not([type=date]):not([type=time]):not([type=checkbox]):not([type=radio]):not([type=button])'));
+  if(inField&&_typedLife)return; // đang gõ dở chữ: để máy hoàn tác chữ như bình thường
+  e.preventDefault();
+  lifeUndo();
+});
+
 const CATS={
   work:{n:'Công việc',e:'💼',c:'#4f7fe6',bg:'#eaf1ff'},
   me:{n:'Cá nhân',e:'🌸',c:'#e2628d',bg:'#ffeaf2'},
@@ -738,6 +792,7 @@ function startSync(){
   $('loading').style.display='flex';
   LREF.on('value',snap=>{
     const v=snap.val()||{};
+    _shadow=JSON.parse(JSON.stringify(v)); // bản sao để biết giá trị cũ khi hoàn tác
     L={tasks:v.tasks||{},journal:v.journal||{},repeats:v.repeats||{},spend:v.spend||{}};
     const first=!loaded;loaded=true;
     $('loading').style.display='none';
