@@ -308,7 +308,7 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
 .spi .d{flex:1;min-width:0;font-weight:500}
 .spi .d small{display:block;color:var(--ink3);font-size:11px;font-weight:400}
 .spi .a{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
-.spi .a.lend{color:#c07a17}.spi .a.collect{color:#3a62c4}.spi .a.income{color:var(--green)}
+.spi .a.lend{color:#c07a17}.spi .a.collect{color:#3a62c4}.spi .a.income,.spi .a.borrow{color:var(--green)}.spi .a.repay{color:#c07a17}
 .spi .x{width:28px;height:28px;border-radius:9px;color:var(--ink3);font-size:15px}
 .spi .x:hover{background:var(--redbg);color:var(--red)}
 .sptot{display:flex;justify-content:space-between;align-items:baseline;margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-weight:700}
@@ -551,6 +551,7 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
           <div id="plList" style="margin-top:8px"></div>
         </div>
         <div class="card" id="spLoans"></div>
+        <div class="card" id="spDebts"></div>
       </div>
     </div>
   </section>
@@ -1565,8 +1566,9 @@ function parseSpend(text){
       const desc=income?(rawDesc.replace(/^\+\s*/,'').trim()||'Tiền vào'):rawDesc,amount=parseMoney(m[3]);last=re.lastIndex;
       if(!desc||amount==null||!amount){if(rawDesc||m[3])out.push({bad:true,desc:(rawDesc+' '+(m[2]||'')+m[3]).trim()});continue;}
       let type=income?'income':'spend',who='',d=desc;
-      const lc=income?null:loanParse(d);
-      if(lc){type=lc.type;who=resolveWho(capName(lc.name));}
+      const debt=borrowParse(d,out);
+      if(debt){type=debt.type;who=debt.who;}
+      else{const lc=income?null:loanParse(d);if(lc){type=lc.type;who=resolveWho(capName(lc.name));}}
       out.push({type,who,desc:(type==='spend'||type==='income')?d.charAt(0).toUpperCase()+d.slice(1):d,amount});
     }
     const rest=p.slice(last).trim();if(rest)out.push({bad:true,desc:rest});
@@ -1605,6 +1607,33 @@ function resolveWho(n){
   return c[0]; // dùng tên chị ghi sớm nhất
 }
 // Sửa các khoản tháng này lỡ ghi nhầm vì câu có chữ "thêm/nợ…" (bị tính thành chi tiêu hoặc thành người khác)
+// Khoản chị đi mượn độc lập với tiền chị cho người khác mượn.
+const isDebtType=t=>t==='borrow'||t==='repay';
+const debtKey=s=>String(s||'').trim().replace(/\s+/g,' ').toLocaleLowerCase('vi');
+function debtBalances(excludeId){
+  const m=new Map();
+  Object.values(L.spend||{}).filter(x=>x&&x.id!==excludeId&&isDebtType(x.type)&&x.who).sort((a,b)=>a.date.localeCompare(b.date)||(a.created||0)-(b.created||0)).forEach(x=>{
+    const k=debtKey(x.who),p=m.get(k)||{who:x.who,left:0,since:x.date};
+    p.left+=(x.type==='borrow'?1:-1)*(+x.amount||0);m.set(k,p);
+  });
+  return m;
+}
+function debtLeft(who){return debtBalances().get(debtKey(who))?.left||0;}
+function borrowParse(d,prior=[]){
+  const v=d.trim().replace(/^(?:chị|mình|em|tôi)\s+/i,'');
+  const names=[...debtBalances().values()].map(p=>p.who).concat(prior.filter(p=>p.type==='borrow').map(p=>p.who));
+  const resolve=n=>names.find(p=>debtKey(p)===debtKey(n))||names.find(p=>debtKey(p)==='ví '+debtKey(n))||names.find(p=>'ví '+debtKey(p)===debtKey(n))||null;
+  const b=v.match(/^(?:mượn|vay)(?:\s+thêm)?(?:\s+tiền)?(?:\s+(?:của|từ))?\s+(.+)$/i);
+  if(b){const n=b[1].replace(/\s+(?:thêm|nữa)$/i,'').trim();if(n)return {type:'borrow',who:resolve(n)||capName(n)};}
+  const r=v.match(/^(?:trả(?:\s+(?:lại|nợ|bớt|thêm))?|bù(?:\s+lại)?|hoàn(?:\s+lại)?)(?:\s+tiền)?(?:\s+(?:cho|vào))?\s+(.+)$/i);
+  if(r){
+    const n=r[1].trim(),who=resolve(n);
+    if(who)return {type:'repay',who};
+    // "Bù lại ví..." là lệnh trả rõ nghĩa; không lặng lẽ tính thành chi tiêu nếu chưa ghi khoản mượn.
+    if(/^bù(?:\s+lại)?\s+(?:tiền\s+)?(?:vào\s+)?ví\s+/i.test(v))return {type:'repay',who:capName(n)};
+  }
+  return null;
+}
 function fixLoanEntries(){
   const xs=Object.values(L.spend||{}).filter(x=>x&&x.date>='2026-12-01'&&['spend','lend','collect'].includes(x.type));
   // tên sai như "Hiền Mượn Thêm" không được tính là người đã biết
@@ -1623,12 +1652,16 @@ function fixLoanEntries(){
   toast(`Em đã sửa ${fixes.length} khoản ghi nhầm:<br>${lines}`,'Hoàn tác',()=>{fixes.forEach(f=>putSpend(f.old));renderAll();});
 }
 const spendOn=ds=>Object.values(L.spend||{}).filter(x=>x.date===ds).sort((a,b)=>(a.created||0)-(b.created||0));
+let spDebtEdit=null;
 function spPreview(){
+  if(!$('spInput').value.trim())spDebtEdit=null;
   const items=parseSpend($('spInput').value);
   $('spPrev').innerHTML=items.map(it=>it.bad?`<span class="spc bad">? ${esc(it.desc)} (chưa thấy số tiền)</span>`:
     it.type==='lend'?`<span class="spc lend">🤝 Cho ${esc(it.who)} mượn ${fmtK(it.amount)}${loanLeft(it.who)>0?` · tổng nợ ${fmtK(loanLeft(it.who)+it.amount)}`:''}</span>`:
     it.type==='collect'?`<span class="spc collect">↩️ ${esc(it.who)} trả ${fmtK(it.amount)} · còn nợ ${fmtK(Math.max(0,loanLeft(it.who)-it.amount))}</span>`:
     it.type==='income'?`<span class="spc">💰 ${esc(it.desc)} · +${fmtK(it.amount)}</span>`:
+    it.type==='borrow'?`<span class="spc collect">💳 Mượn ${esc(it.who)} · +${fmtK(it.amount)}</span>`:
+    it.type==='repay'?`<span class="spc lend">↩️ Trả ${esc(it.who)} · −${fmtK(it.amount)}</span>`:
     `<span class="spc">${spCat(it.desc)[1]} ${esc(it.desc)} · ${fmtK(it.amount)}</span>`).join('');
 }
 function putSpend(x){L.spend[x.id]=x;LREF.child('spend/'+x.id).set(clean(x)).catch(e=>toast('⚠️ Chưa lưu được: '+e.message));}
@@ -1637,9 +1670,19 @@ function spAdd(){
   const items=parseSpend($('spInput').value);
   const ok=items.filter(i=>!i.bad);
   if(!ok.length){toast('Chị gõ kèm số tiền nha, vd: bánh mì 15');return;}
+  const edit=spDebtEdit?L.spend[spDebtEdit]:null;
+  if(edit&&(ok.length!==1||items.length!==1||ok[0].type!==edit.type)){toast('Chị sửa đúng một khoản '+(edit.type==='borrow'?'mượn':'trả')+' nha. Xóa chữ để hủy sửa.');return;}
+  const balances=debtBalances(edit?.id);
+  for(const it of ok){
+    if(!isDebtType(it.type))continue;
+    const k=debtKey(it.who),p=balances.get(k)||{who:it.who,left:0};
+    if(it.type==='repay'&&it.amount>p.left){toast('Khoản phải trả '+esc(it.who)+' còn '+fmtD(Math.max(0,p.left))+', chị kiểm tra lại nha');return;}
+    p.left+=(it.type==='borrow'?1:-1)*it.amount;balances.set(k,p);
+  }
+  if(edit&&[...balances.values()].some(p=>p.left<0)){toast('Không thể sửa: số đã trả sẽ lớn hơn số đã mượn.');return;}
   const now=Date.now();
   ok.forEach((it,i)=>{
-    const x={id:'s'+(now+i).toString(36)+Math.random().toString(36).slice(2,5),date:cur,type:it.type,who:it.who||'',desc:it.desc,amount:it.amount,cat:it.type==='spend'?spCat(it.desc)[0]:'',created:now+i};
+    const x={id:edit?.id||'s'+(now+i).toString(36)+Math.random().toString(36).slice(2,5),date:edit?.date||cur,type:it.type,who:it.who||'',desc:it.desc,amount:it.amount,cat:it.type==='spend'?spCat(it.desc)[0]:'',created:edit?.created||now+i};
     if(it.type==='lend'){ // tự tạo nhắc nhớ thu lại sau 7 ngày
       const t={id:uid(),title:`Thu lại ${fmtK(it.amount)} từ ${it.who}`,date:addD(cur,7),start:'09:00',dur:15,cat:'me',done:false,big:false,note:`Cho mượn ngày ${fmtShort(cur)}`,remind:'0',created:now+i,loanWho:it.who};
       putTask(t,true);x.taskId=t.id;
@@ -1649,15 +1692,25 @@ function spAdd(){
       singles().filter(t=>t.loanWho&&t.loanWho.toLowerCase()===it.who.toLowerCase()&&!t.done).forEach(t=>{t.done=true;putTask(t,true);});
     }
   });
-  $('spInput').value='';spPreview();renderAll();
+  spDebtEdit=null;$('spInput').value='';spPreview();renderAll();
   const bad=items.length-ok.length;
   toast(`Đã ghi ${ok.length} khoản`+(bad?` · ${bad} chỗ chưa hiểu, chị gõ lại giúp em`:''));
 }
-function spDel(id){const x=L.spend[id];if(!x)return;delete L.spend[id];LREF.child('spend/'+id).remove();renderAll();toast(`Đã xoá “${esc(x.desc)}”`,'Hoàn tác',()=>{putSpend(x);renderAll();});}
-function spEdit(id){const x=L.spend[id];if(!x)return;const inp=$('spInput');inp.value=x.type==='income'?`+ ${x.desc} ${x.amount}đ`:`${x.desc} ${fmtK(x.amount).replace(',','.')}`;delete L.spend[id];LREF.child('spend/'+id).remove();renderAll();spPreview();inp.focus();toast('Sửa xong bấm Ghi lại nha');}
+function spDel(id){const x=L.spend[id];if(!x)return;if(x.type==='borrow'&&debtLeft(x.who)<x.amount){toast('Khoản này đã trả một phần hoặc toàn bộ. Chị xóa khoản trả tương ứng trước nếu cần sửa.');return;}if(spDebtEdit===id){spDebtEdit=null;$('spInput').value='';spPreview();}delete L.spend[id];LREF.child('spend/'+id).remove();renderAll();toast(`Đã xoá “${esc(x.desc)}”`,'Hoàn tác',()=>{putSpend(x);renderAll();});}
+function spEdit(id){const x=L.spend[id];if(!x)return;const inp=$('spInput');
+  if(isDebtType(x.type)){spDebtEdit=id;inp.value=(x.type==='borrow'?'Mượn ':'Trả ')+x.who+' '+x.amount+'đ';spPreview();inp.focus();toast('Sửa xong bấm Ghi lại nha');return;}
+  spDebtEdit=null;inp.value=x.type==='income'?`+ ${x.desc} ${x.amount}đ`:`${x.desc} ${fmtK(x.amount).replace(',','.')}`;delete L.spend[id];LREF.child('spend/'+id).remove();renderAll();spPreview();inp.focus();toast('Sửa xong bấm Ghi lại nha');}
 function collectAll(who){
+  if(spDebtEdit){toast('Chị ghi hoặc hủy sửa khoản đang nhập trước nha');return;}
   const left=loanLeft(who);if(left<=0)return;
   $('spInput').value=`${who} trả ${fmtK(left).replace(',','.')}`;spAdd();
+}
+function repayAll(who){
+  if(spDebtEdit){toast('Chị ghi hoặc hủy sửa khoản đang nhập trước nha');return;}
+  const left=debtLeft(who);if(left<=0)return;
+  const now=Date.now();
+  putSpend({id:'s'+now.toString(36)+Math.random().toString(36).slice(2,5),date:cur,type:'repay',who,desc:'Trả '+who,amount:left,cat:'',created:now});
+  renderAll();toast('Đã ghi trả '+esc(who)+' '+fmtD(left));
 }
 // ---- Khoản cần chi (type 'plan'): chưa tính là đã tiêu, nhưng giữ sẵn tiền trong tháng ----
 function parsePlan(text){
@@ -1714,11 +1767,11 @@ function renderSpend(){
   $('spDay').innerHTML=`<div class="ch">Ngày ${fmtShort(cur)}</div>`+(items.length?items.map(x=>{
     const c=x.type==='spend'?(SPCAT.find(k=>k[0]===x.cat)||['','🧺','Khác']):null;
     if(x.type==='plan')return `<div class="spi"><div class="e">📌</div><div class="d">${esc(x.desc)}<small>Khoản cần chi, chưa tính vào tiền tiêu</small></div><div class="a plan">${fmtD(x.amount)}</div><button class="btn sm ghost" onclick="plPaid('${x.id}')">Đã chi</button><button class="x" onclick="spDel('${x.id}')" title="Xoá">×</button></div>`;
-    const icon=x.type==='lend'?'🤝':x.type==='collect'?'↩️':x.type==='income'?'💰':c[1];
-    const lbl=x.type==='lend'?`Cho ${esc(x.who)} mượn`:x.type==='collect'?`${esc(x.who)} trả lại`:esc(x.desc);
-    const sub=x.type==='spend'?c[2]:x.type==='income'?'Tiền vào tài khoản':'Không tính vào tiền tiêu';
+    const icon=x.type==='lend'?'🤝':x.type==='borrow'?'💳':x.type==='collect'||x.type==='repay'?'↩️':x.type==='income'?'💰':(c?.[1]||'🧺');
+    const lbl=x.type==='lend'?`Cho ${esc(x.who)} mượn`:x.type==='collect'?`${esc(x.who)} trả lại`:x.type==='borrow'?`Mượn ${esc(x.who)}`:x.type==='repay'?`Trả ${esc(x.who)}`:esc(x.desc);
+    const sub=x.type==='spend'?c[2]:x.type==='income'?'Tiền vào tài khoản':x.type==='borrow'?'Tiền mượn, chưa phải thu nhập':x.type==='repay'?'Trả khoản đã mượn':'Không tính vào tiền tiêu';
     return `<div class="spi"><div class="e">${icon}</div><div class="d" onclick="spEdit('${x.id}')" style="cursor:pointer">${lbl}<small>${sub}</small></div>
-      <div class="a ${x.type}">${x.type==='collect'||x.type==='income'?'+':x.type==='lend'?'−':''}${fmtD(x.amount)}</div><button class="x" onclick="spDel('${x.id}')" title="Xoá">×</button></div>`;}).join('')
+      <div class="a ${x.type}">${['collect','income','borrow'].includes(x.type)?'+':['lend','repay'].includes(x.type)?'−':''}${fmtD(x.amount)}</div><button class="x" onclick="spDel('${x.id}')" title="Xoá">×</button></div>`;}).join('')
     +`${dayIncome?`<div class="kv"><span>Tiền vào trong ngày</span><b style="color:var(--green)">+${fmtD(dayIncome)}</b></div>`:''}<div class="sptot"><span>Tiêu trong ngày</span><b>${fmtD(dayTot)}</b></div>`
     :`<div class="empty">Ngày này chưa ghi khoản nào.<br>Gõ ở ô phía trên, bấm Enter là xong 🌱</div>`);
   // tháng
@@ -1735,8 +1788,12 @@ function renderSpend(){
     const pct=budget>0?tot/budget*100:0,pctH=budget>0?Math.min(100-Math.min(100,pct),held/budget*100):0,remain=budget-tot-held;
     // Tiền vào cộng vào thẻ; cho mượn trừ, thu nợ cộng lại như trước.
     const lentM=mf.filter(x=>x.type==='lend').reduce((a,x)=>a+x.amount,0),collM=mf.filter(x=>x.type==='collect').reduce((a,x)=>a+x.amount,0);
-    const inCard=budget-tot-lentM+collM;
-    const netLend=lentM-collM, cardNote=netLend>0?`đã trừ ${fmtD(netLend)} đang cho mượn`:netLend<0?`đã cộng ${fmtD(-netLend)} được trả lại`:'';
+    const borrowedM=mf.filter(x=>x.type==='borrow').reduce((a,x)=>a+x.amount,0),repaidM=mf.filter(x=>x.type==='repay').reduce((a,x)=>a+x.amount,0);
+    const inCard=budget-tot-lentM+collM+borrowedM-repaidM;
+    const netLend=lentM-collM,netDebt=borrowedM-repaidM;
+    const loanNote=netLend>0?'đã trừ '+fmtD(netLend)+' đang cho mượn':netLend<0?'đã cộng '+fmtD(-netLend)+' được trả lại':'';
+    const debtNote=netDebt>0?'đã cộng '+fmtD(netDebt)+' tiền mượn':netDebt<0?'đã trừ '+fmtD(-netDebt)+' tiền trả nợ':'';
+    const cardNote=[loanNote,debtNote].filter(Boolean).join(' · ');
     h+=`<div class="incard"><span>💳 Trong thẻ nên còn</span><b style="color:${inCard>=0?'var(--ink)':'var(--red)'}">${fmtD(inCard)}</b><small>${cardNote}</small></div>
       <div class="kv"><span>Tổng tháng (chi tiêu + hụi)</span><b>${fmtD(fp.plan)}</b></div>
       ${incomeRow}
@@ -1752,11 +1809,15 @@ function renderSpend(){
   $('spMonth').innerHTML=h;
   renderPlans();
   // cho mượn
-  const people={};Object.values(L.spend||{}).forEach(x=>{if(!x.who)return;const k=x.who.toLowerCase();people[k]=people[k]||{who:x.who,left:0,since:x.date};people[k].left+=x.type==='lend'?x.amount:x.type==='collect'?-x.amount:0;if(x.type==='lend'&&x.date<people[k].since)people[k].since=x.date;});
+  const people={};Object.values(L.spend||{}).forEach(x=>{if(!x.who||!['lend','collect'].includes(x.type))return;const k=x.who.toLowerCase();people[k]=people[k]||{who:x.who,left:0,since:x.date};people[k].left+=x.type==='lend'?x.amount:x.type==='collect'?-x.amount:0;if(x.type==='lend'&&x.date<people[k].since)people[k].since=x.date;});
   const open=Object.values(people).filter(p=>p.left>0).sort((a,b)=>b.left-a.left);
   $('spLoans').innerHTML=`<div class="ch">🤝 Đang cho mượn <span class="sp"></span>${open.length?`<small>${fmtD(open.reduce((a,p)=>a+p.left,0))}</small>`:''}</div>`+
     (open.length?open.map(p=>`<div class="loan"><div class="d"><b>${esc(p.who)}</b><small>từ ${fmtShort(p.since)} · ${daysBetween(p.since,todayS())} ngày</small></div><b>${fmtD(p.left)}</b><button class="btn sm ghost" onclick="collectAll('${esc(p.who).replace(/'/g,"\\'")}')">Đã thu</button></div>`).join('')
     :`<div class="empty">Không có ai đang nợ chị 🎉</div>`);
+  const debts=[...debtBalances().values()].filter(p=>p.left>0).sort((a,b)=>b.left-a.left);
+  $('spDebts').innerHTML=`<div class="ch">💳 Đang mượn · cần trả <span class="sp"></span>${debts.length?`<small>${fmtD(debts.reduce((a,p)=>a+p.left,0))}</small>`:''}</div>`+
+    (debts.length?debts.map(p=>`<div class="loan"><div class="d"><b>${esc(p.who)}</b><small>từ ${fmtShort(p.since)} · còn phải trả</small></div><b>${fmtD(p.left)}</b><button class="btn sm ghost" data-who="${esc(p.who)}" onclick="repayAll(this.dataset.who)">Đã trả</button></div>`).join('')
+    :`<div class="empty">Không có khoản nào cần trả 🎉</div>`);
 }
 
 // ================= NHẬT KÝ =================
