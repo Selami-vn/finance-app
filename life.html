@@ -495,7 +495,7 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
   <!-- ===== NGÀY ===== -->
   <section class="view on" id="v-day">
     <div class="qa">
-      <input id="qaInput" placeholder="Thêm việc…" onkeydown="if(event.key==='Enter'&&!event.isComposing&&event.keyCode!==229)quickAdd()">
+      <input id="qaInput" placeholder="Thêm việc…" onkeydown="taskEnter(event,quickAdd)">
       <button class="btn sm" onclick="quickAdd()">＋ Thêm</button>
     </div>
     <div class="qcats" id="qaCats"></div>
@@ -590,7 +590,7 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
 <div class="mbg" id="tm" onclick="if(event.target===this)closeTask()">
   <div class="modal">
     <h3><span id="tmTitle">Việc mới</span><button onclick="closeTask()" aria-label="Đóng">×</button></h3>
-    <div class="fld"><input class="inp" id="fTitle" placeholder="Tên việc / cuộc hẹn" onkeydown="if(event.key==='Enter')saveTask()"></div>
+    <div class="fld"><input class="inp" id="fTitle" placeholder="Tên việc / cuộc hẹn" onkeydown="taskEnter(event,saveTask)"></div>
     <div class="fld"><label>Nhóm</label><div class="qcats" id="fCats" style="margin:0"></div></div>
     <div class="fld row3">
       <div><label>Ngày</label><input type="hidden" id="fDate"><button type="button" class="inp pickbtn" id="fDateBtn" onclick="openDP('date',this)"></button></div>
@@ -1219,25 +1219,31 @@ function parseQuick(s){
   }
   return {title,start,dur:dur||60,date,big,rep,kind:''};
 }
+function taskEnter(e,action){
+  if(e.key!=='Enter'||e.isComposing||e.keyCode===229)return;
+  e.preventDefault();e.stopPropagation();
+  if(!e.repeat)action();
+}
 function quickAdd(){
   const v=$('qaInput').value.trim();if(!v)return;
   const p=parseQuick(v);if(!p.title){toast('Chị gõ thêm tên việc nha');return;}
+  $('qaInput').value=''; // tiêu thụ lần nhập trước khi đồng bộ/vẽ lại
   if(p.rep){
     const kind=p.kind||qaKind;
     const r=Object.assign({id:uid(),title:p.title,start:p.start,dur:kind?0:p.dur,kind,cat:qaCat,big:p.big,note:'',remind:p.start?(kind?'0':'10'):'',from:p.date,created:Date.now()},p.rep);
-    putRep(r);$('qaInput').value='';
+    putRep(r);
     toast(`🔁 Đã tạo việc lặp: ${esc(r.title)}${r.start?' · '+r.start:''} · ${REPTXT(r)}`);return;
   }
   const kind=p.kind||qaKind;
   const t={id:uid(),title:p.title,date:p.date,start:p.start,dur:kind?0:p.dur,kind,cat:qaCat,done:false,big:p.big,note:'',remind:p.start?(kind?'0':'10'):'',created:Date.now()};
-  putTask(t);$('qaInput').value='';
+  putTask(t);
   if(p.date!==cur)toast(`Đã thêm ${p.big?'⭐ ':''}vào ${fmtShort(p.date)}${p.start?' lúc '+p.start:''}`,'Xem',()=>setCur(p.date));
   else if(p.start)scrollTo2(t);
 }
 function scrollTo2(t){requestAnimationFrame(()=>{const w=$('tlwrap');if(w)w.scrollTo({top:Math.max(0,(t2m(t.start)-START_H*60-60)/60*HPX),behavior:'smooth'});});}
 
 // ---- modal ----
-let editId=null,fCat='work',fDaysSel=[],fKind='';
+let editId=null,fCat='work',fDaysSel=[],fKind='',taskSaving=false;
 function setFKind(){fKind='';}
 function newTask(date,start,dur){openTask(null,{date:date||cur,start:start||'',dur});}
 function clickTask(e,id){if(Date.now()-justDragged<350)return;openTask(id);}
@@ -1278,7 +1284,10 @@ function seriesFrom(f,freq){
     days:freq==='weekly'?fDaysSel.slice():null,dom:freq==='monthly'?parseD(f.date).getDate():null,md:freq==='yearly'?f.date.slice(5):null};
 }
 function saveTask(){
+  if(taskSaving||!$('tm').classList.contains('open'))return;
   const f=readForm();if(!f.title){$('fTitle').focus();return;}
+  taskSaving=true;
+  try{
   if(f.start)f.start=m2t(clamp(t2m(f.start),0,1425));
   const freq=$('fRep').value;
   if(editId&&isRepId(editId)){
@@ -1299,6 +1308,7 @@ function saveTask(){
     putTask(t);
   }
   closeTask();
+  }finally{taskSaving=false;}
 }
 function deleteFromModal(){const id=editId;closeTask();removeTask(id);}
 function deleteSeries(){const i=getT(editId);closeTask();if(i&&i.rid)removeRep(i.rid);}
