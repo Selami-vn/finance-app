@@ -8,6 +8,10 @@
 <link rel="apple-touch-icon" href="hoa-180.png">
 <link rel="preload" as="image" href="hoa.webp" type="image/webp" fetchpriority="high">
 <link rel="manifest" href="manifest.webmanifest">
+<script>
+// Sang màn hoa khoá (chưa mở khoá) thì hiện thẳng, không mờ dần
+addEventListener('pagereveal',e=>{if(e.viewTransition&&sessionStorage.getItem('selami_auth')!=='1')e.viewTransition.skipTransition();});
+</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
@@ -186,6 +190,11 @@ select.if option{background:#1e1e28;}
 #pwBox{-webkit-user-select:text;user-select:text;}
 #pwHint{position:absolute;left:50%;bottom:calc(32px + env(safe-area-inset-bottom));transform:translateX(-50%);background:rgba(20,20,30,0.72);border:1px solid rgba(255,255,255,0.14);color:#e8e6f0;font-size:13px;padding:7px 14px;border-radius:99px;opacity:0;transition:opacity .35s ease;pointer-events:none;white-space:nowrap;z-index:2;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);}
 #pwBg img{pointer-events:auto;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none;}
+/* Chuyển Tài chính ↔ Cuộc sống: mờ dần sang trang mới thay vì giật trắng/đen */
+@view-transition{navigation:auto}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.2s;animation-timing-function:ease-out}
+.modesw{view-transition-name:modesw}
+@media (prefers-reduced-motion:reduce){::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}
 </style>
 </head>
 <body>
@@ -193,6 +202,8 @@ select.if option{background:#1e1e28;}
 <div id="pwScreen">
   <div id="pwBg"></div>
 <script>
+// Đã mở khoá (vd chuyển từ Cuộc sống sang) → ẩn màn hoa ngay, không nháy màn đen, hoa không chạy tốn pin
+if(sessionStorage.getItem('selami_auth')==='1')document.getElementById('pwScreen').style.display='none';
 (function(){
   const bg=document.getElementById('pwBg');
   const pw=document.getElementById('pwScreen');
@@ -991,6 +1002,12 @@ const firebaseConfig = {
 firebase.initializeApp(firebaseConfig);
 const db = firebase.database();
 const DATA_REF = db.ref('vi6');
+// Bản dữ liệu gần nhất lưu trên máy: mở trang hiện ngay, Firebase về thì cập nhật.
+// Chưa nhận được dữ liệu mới nhất từ Firebase (_live=false) thì KHÔNG ghi lên Firebase, tránh ghi đè.
+const FIN_CACHE='selami_fin_cache_v1';
+let _live=false,_pendSave=false;
+function _readFinCache(){try{return JSON.parse(localStorage.getItem(FIN_CACHE)||'null');}catch(e){return null;}}
+function _writeFinCache(raw){try{if(raw)localStorage.setItem(FIN_CACHE,JSON.stringify(raw));}catch(e){try{localStorage.removeItem(FIN_CACHE);}catch(_){}}}
 
 let S = {
   incomes:[],
@@ -1140,13 +1157,20 @@ document.addEventListener('keydown',e=>{
 });
 
 function _flushSave(){
-  clearTimeout(_saveTimer);
-  _saveTimer = setTimeout(() => {
-    const payload=sanitizeForFirebase(JSON.parse(JSON.stringify(S)));
-    DATA_REF.set(payload);
-    _persistUndo(payload);
-  }, 400);
+  clearTimeout(_saveTimer);_saveTimer=null;
+  if(!_live){_pendSave=true;return;} // chưa có dữ liệu mới nhất → chờ, Firebase về sẽ lưu
+  _pendSave=false;
+  _saveTimer = setTimeout(_doSave, 400);
 }
+function _doSave(){
+  _saveTimer=null;
+  const payload=sanitizeForFirebase(JSON.parse(JSON.stringify(S)));
+  DATA_REF.set(payload);
+  _writeFinCache(payload);
+  _persistUndo(payload);
+}
+// Vừa sửa xong đã chuyển trang (chưa tới 0,4 giây) → lưu ngay, không để mất
+addEventListener('pagehide',()=>{if(_saveTimer){clearTimeout(_saveTimer);_doSave();}});
 // save(true) = lưu nhưng không tạo bước undo (vd: chỉ chuyển tháng đang xem)
 function save(noUndo) {
   if(noUndo===true)markSaved();else recordUndo();
@@ -2779,26 +2803,46 @@ function hideLoadingOnPw(){
   document.getElementById('pwErr').textContent='';
 }
 
+function _useData(raw){ // raw = dữ liệu dạng Firebase (vi6) → S; trả về false nếu trống
+  const data=raw?restoreFromFirebase(raw):null;
+  if(data){
+    S=Object.assign({
+      incomes:[],months:{},assets:[],debts:[],fixedAllocs:[],gifts:[],
+      curMonth:new Date().getMonth(),curYear:new Date().getFullYear()
+    }, data);
+    // Đảm bảo arrays hợp lệ
+    if(!Array.isArray(S.incomes))S.incomes=[];
+    if(!Array.isArray(S.assets))S.assets=[];
+    if(!Array.isArray(S.debts))S.debts=[];
+    if(!Array.isArray(S.fixedAllocs))S.fixedAllocs=[];
+    if(!Array.isArray(S.gifts))S.gifts=[];
+    if(!S.months||typeof S.months!=='object')S.months={};
+    // Xóa trạng thái UI expand khỏi data
+    Object.values(S.months).forEach(m=>{delete m._fixedExpanded;delete m._debtExpanded;});
+    return true;
+  }
+  return false;
+}
+function _renderAllFin(){
+  document.getElementById('hdate').textContent=hdateText();
+  renderYear();renderMonth();renderSalary();renderAssets();renderDebt();renderGifts();initMI();
+}
 function loadAndInit(){
-  showLoadingOnPw('☁️ Đang kết nối...');
+  // Có bản lưu trên máy → hiện ngay, không phải chờ Firebase (chuyển từ Cuộc sống sang là thấy liền)
+  const cached=_readFinCache();
+  if(cached&&_useData(cached)){markSaved();_loadUndo(cached);_renderAllFin();}
+  else showLoadingOnPw('☁️ Đang kết nối...');
   DATA_REF.once('value').then(snap=>{
     const raw=snap.val();
-    const data=raw?restoreFromFirebase(raw):null;
-    if(data){
-      S=Object.assign({
-        incomes:[],months:{},assets:[],debts:[],fixedAllocs:[],gifts:[],
-        curMonth:new Date().getMonth(),curYear:new Date().getFullYear()
-      }, data);
-      // Đảm bảo arrays hợp lệ
-      if(!Array.isArray(S.incomes))S.incomes=[];
-      if(!Array.isArray(S.assets))S.assets=[];
-      if(!Array.isArray(S.debts))S.debts=[];
-      if(!Array.isArray(S.fixedAllocs))S.fixedAllocs=[];
-      if(!Array.isArray(S.gifts))S.gifts=[];
-      if(!S.months||typeof S.months!=='object')S.months={};
-      // Xóa trạng thái UI expand khỏi data
-      Object.values(S.months).forEach(m=>{delete m._fixedExpanded;delete m._debtExpanded;});
-    } else {
+    _live=true;
+    if(cached&&raw&&_dataHash(raw)===_dataHash(cached)){ // y như bản trên máy → giữ nguyên màn hình
+      if(_pendSave)_flushSave(); // chị sửa gì trong lúc chờ thì giờ mới lưu
+      return;
+    }
+    // Dữ liệu trên Firebase khác bản trên máy (vd vừa sửa ở máy khác) → lấy bản Firebase
+    if(cached&&_pendSave)toast('Dữ liệu vừa cập nhật từ máy khác nên thao tác vừa rồi chưa lưu, chị làm lại giúp em nha','info');
+    _pendSave=false;_undoStack.length=0;
+    if(!_useData(raw)){
       // Firebase trống — dùng data thật của em
       S={"incomes":[{"amount":10029848,"date":"2026-05-13","id":1001,"note":"","salaryMonth":"05/2026","type":"commission"},{"amount":8097850,"date":"2026-05-06","id":1002,"note":"","salaryMonth":"05/2026","type":"salary"},{"amount":27807660,"date":"2026-04-10","id":1003,"note":"bao gồm >2 triệu hoàn thuế","salaryMonth":"04/2026","type":"commission"},{"amount":7949933,"date":"2026-04-03","id":1004,"note":"","salaryMonth":"04/2026","type":"salary"},{"amount":10027196,"date":"2026-03-11","id":1005,"note":"","salaryMonth":"03/2026","type":"commission"},{"amount":8143873,"date":"2026-03-04","id":1006,"note":"","salaryMonth":"03/2026","type":"salary"},{"amount":7830256,"date":"2026-02-11","id":1007,"note":"","salaryMonth":"02/2026","type":"commission"},{"amount":9000000,"date":"2026-02-11","id":1008,"note":"Thưởng tết","salaryMonth":"02/2026","type":"bonus"},{"amount":7700000,"date":"2026-02-04","id":1009,"note":"","salaryMonth":"02/2026","type":"salary"},{"amount":2800000,"date":"2026-01-12","id":1010,"note":"","salaryMonth":"01/2026","type":"commission"},{"amount":9000000,"date":"2026-01-06","id":1011,"note":"","salaryMonth":"01/2026","type":"salary"},{"amount":7983090,"date":"2026-06-03","id":1780480118992,"note":"","salaryMonth":"06/2026","type":"salary"},{"amount":27766440,"date":"2026-06-10","id":1781259101332,"note":"","salaryMonth":"06/2026","type":"commission"},{"amount":7900975,"date":"2026-07-03","id":1783678710668,"note":"","salaryMonth":"07/2026","type":"salary"},{"amount":59016862,"date":"2026-07-10","id":1783678760270,"note":"","salaryMonth":"07/2026","type":"commission"},{"amount":1500000,"date":"2026-07-10","id":1783678776986,"note":"3 giải nhỏ ở Base","salaryMonth":"07/2026","type":"bonus"}],"months":{"05/2026":{"alloc":{"chi":1111698,"hui":2700000,"saving":0,"extra":[{"name":"Gom thanh toán HĐ Bekind","amt":8000000},{"name":"Cho Cuội mượn","amt":4258000,"isDebt":true},{"name":"Cho Tài mượn","amt":500000,"isDebt":true},{"name":"Tiền trọ","amt":1300000,"fromFixed":true},{"name":"Cho Tuấn Anh mượn","amt":258000,"isDebt":true}]},"spent":[],"closed":false,"remain":0,"carryOver":0,"allocApplied":{"hui":true}},"04/2026":{"alloc":{"chi":3247593,"hui":2700000,"saving":20000000,"extra":[{"name":"Cho Công tác (anh Ken) mượn","amt":3510000,"isDebt":true},{"name":"Tiền trọ","amt":1300000,"fromFixed":true},{"name":"Cho Mẹ mượn","amt":5000000,"isDebt":true}]},"spent":[],"closed":true,"remain":0,"carryOver":0,"allocApplied":{"hui":true}},"03/2026":{"alloc":{"chi":14171069,"hui":2700000,"saving":0,"extra":[{"name":"Tiền trọ","amt":1300000,"fromFixed":true}]},"spent":[],"closed":true,"remain":0,"carryOver":0,"allocApplied":{"hui":true}},"02/2026":{"alloc":{"chi":23230256,"hui":0,"saving":0,"extra":[{"name":"Tiền trọ","amt":1300000,"fromFixed":true}]},"spent":[],"closed":true,"remain":0,"carryOver":0,"allocApplied":{}},"01/2026":{"alloc":{"chi":7600000,"hui":0,"saving":0,"extra":[{"name":"Cho Cuội mượn","amt":2900000,"isDebt":true},{"name":"Tiền trọ","amt":1300000,"fromFixed":true}]},"spent":[],"closed":true,"remain":0,"carryOver":0,"allocApplied":{}},"12/2025":{"alloc":{"chi":0,"hui":2700000,"saving":0,"extra":[]},"spent":[],"closed":false,"remain":0,"carryOver":0,"allocApplied":{}},"06/2026":{"alloc":{"chi":0,"hui":2700000,"saving":0,"extra":[]},"spent":[],"closed":false,"remain":0,"carryOver":0,"allocApplied":{}},"07/2026":{"alloc":{"chi":0,"hui":2700000,"saving":0,"extra":[]},"spent":[],"closed":false,"remain":0,"carryOver":0,"allocApplied":{}},"11/2025":{"alloc":{"chi":0,"hui":2700000,"saving":0,"extra":[]},"spent":[],"closed":false,"remain":0,"carryOver":0,"allocApplied":{}}},"assets":[{"id":"a1779866045217","name":"Hụi gửi mẹ, cuối năm hốt","type":"hui","balance":9000000,"logs":[{"date":"2026-05-28","diff":3000000,"note":"Hụi tháng 03/2026 (+lãi)","balAfter":9000000},{"date":"2026-05-28","diff":3000000,"note":"Hụi tháng 04/2026 (+lãi)","balAfter":6000000},{"date":"2026-05-27","diff":3000000,"note":"Hụi tháng 05/2026 (+lãi)","balAfter":3000000},{"date":"2026-05-27","diff":0,"note":"Số dư ban đầu","balAfter":0}]},{"id":"a1779952080989","name":"Gửi mẹ - mẹ gửi ngân hàng","type":"bank","balance":150000000,"logs":[{"date":"2026-05-28","diff":20000000,"note":"← từ Tiết kiệm hàng tháng: Gửi mẹ đợt tháng 4 (lương com tháng 3)","balAfter":150000000},{"date":"2026-05-28","diff":50000000,"note":"Gửi mẹ tết 2026","balAfter":130000000},{"date":"2026-05-28","diff":80000000,"note":"Số dư ban đầu","balAfter":80000000}]},{"id":"a_saving","name":"Tiết kiệm hàng tháng","type":"saving","balance":0,"logs":[]}],"debts":[{"id":"d1779953398258","name":"Cuội","amount":2900000,"date":"2026-01-01","dueDate":"","fromFund":"chi","note":"Cho mượn trước tết 2026","paid":0,"closed":false,"payments":[]},{"id":"d1779953555178","name":"Cuội","amount":4258000,"date":"2026-05-01","dueDate":"","fromFund":"chi","note":"Đi tiêm HPV","paid":0,"closed":false,"payments":[]},{"id":"d1779953789678","name":"Công tác (anh Ken)","amount":2050000,"date":"2026-04-08","dueDate":"","fromFund":"chi","note":"PV Power Cà Mau - tiền ăn trưa vs anh Hải","paid":0,"closed":false,"payments":[]},{"id":"d1779953877822","name":"Công tác (anh Ken)","amount":1460000,"date":"2026-04-17","dueDate":"","fromFund":"chi","note":"CIC Kiên Giang - 540 ở + 230/vé 4 vé - đã gửi Hoá đơn cho anh Ken","paid":0,"closed":false,"payments":[]},{"id":"d1779953948736","name":"Tài","amount":500000,"date":"2026-05-24","dueDate":"2026-06-10","fromFund":"chi","note":"","paid":0,"closed":false,"payments":[]},{"id":"d1779954172578","name":"Mẹ","amount":5000000,"date":"2026-04-20","dueDate":"","fromFund":"chi","note":"","paid":0,"closed":false,"payments":[]},{"id":"d1779958065825","name":"Tuấn Anh","amount":258000,"date":"2026-05-10","dueDate":"","fromFund":"chi","note":"3 chai kombucha","paid":0,"closed":false,"payments":[]}],"fixedAllocs":[{"name":"Tiền trọ","amt":1300000,"from":"01/2026","to":""}],"curMonth":4,"curYear":2026,"gifts":[{"giver":"Anh 3","amount":1000000,"date":"2022-02-01","note":"Tết 2022"},{"giver":"Anh 3","amount":2000000,"date":"2022-03-25","note":""},{"giver":"Anh 3","amount":2000000,"date":"2022-04-14","note":""},{"giver":"Anh 3","amount":1500000,"date":"2022-05-14","note":""},{"giver":"Anh 3","amount":1500000,"date":"2022-06-16","note":""},{"giver":"Anh 3","amount":500000,"date":"2022-06-28","note":""},{"giver":"Anh 3","amount":2000000,"date":"2022-07-08","note":""},{"giver":"Anh 3","amount":1500000,"date":"2022-08-15","note":""},{"giver":"Anh 3","amount":1000000,"date":"2022-09-02","note":"Tiền mặt"},{"giver":"Anh 3","amount":1500000,"date":"2022-10-10","note":""},{"giver":"Anh 3","amount":1500000,"date":"2022-11-12","note":""},{"giver":"Anh 3","amount":2500000,"date":"2022-12-09","note":""},{"giver":"Anh 4","amount":2200000,"date":"2023-01-22","note":"Tết 2023"},{"giver":"Anh 3","amount":500000,"date":"2023-01-22","note":"Tết 2023"},{"giver":"Anh 2","amount":1000000,"date":"2023-01-22","note":"Tết 2023"},{"giver":"Anh 4","amount":1000000,"date":"2023-02-16","note":"Đi ĐL"},{"giver":"Anh 3","amount":500000,"date":"2023-02-16","note":""},{"giver":"Anh 3","amount":2000000,"date":"2023-03-12","note":""},{"giver":"Anh 4","amount":1000000,"date":"2023-04-10","note":""},{"giver":"Anh 3","amount":2000000,"date":"2023-04-11","note":"Để dành 17 triệu"},{"giver":"Anh 4","amount":500000,"date":"2023-04-30","note":"Lễ"},{"giver":"Anh 3","amount":1000000,"date":"2023-04-30","note":"Lễ"},{"giver":"Anh 3","amount":1500000,"date":"2023-05-14","note":""},{"giver":"Anh 3","amount":2000000,"date":"2023-06-11","note":""},{"giver":"Anh 3","amount":2000000,"date":"2023-07-11","note":""},{"giver":"Anh 4","amount":500000,"date":"2023-07-11","note":""},{"giver":"Anh 4","amount":500000,"date":"2023-07-17","note":"Viết bảng tường trình"},{"giver":"Anh 3","amount":2000000,"date":"2023-08-11","note":""},{"giver":"Anh 4","amount":500000,"date":"2023-09-02","note":""},{"giver":"Anh 4","amount":500000,"date":"2023-09-02","note":"Vé xe"},{"giver":"Anh 3","amount":2600000,"date":"2023-09-04","note":"CK 2.5tr + 100k lễ"},{"giver":"Anh 3","amount":2500000,"date":"2023-10-11","note":"Cho dư tiền điện"},{"giver":"Anh 4","amount":500000,"date":"2023-10-12","note":""},{"giver":"Anh 3","amount":2500000,"date":"2023-11-11","note":""},{"giver":"Anh 4","amount":500000,"date":"2023-11-13","note":"Mua sữa tắm"},{"giver":"Anh 2","amount":500000,"date":"2023-11-23","note":""},{"giver":"Anh 4","amount":500000,"date":"2023-11-24","note":""},{"giver":"Anh 4","amount":1000000,"date":"2023-11-28","note":"Nhắn rụng tóc anh 4 cho tiền"},{"giver":"Anh 4","amount":2000000,"date":"2023-11-30","note":"Cho tiền vé xe"},{"giver":"Anh 3","amount":2500000,"date":"2023-12-12","note":""},{"giver":"Anh 4","amount":2000000,"date":"2023-12-27","note":"Mua đồ tết"},{"giver":"Anh 3","amount":2500000,"date":"2024-01-11","note":""},{"giver":"Anh 3","amount":500000,"date":"2024-02-10","note":"Tết 2024"},{"giver":"Anh 2","amount":600000,"date":"2024-02-10","note":"Tết 2024"},{"giver":"Anh 4","amount":2000000,"date":"2024-02-10","note":"Tết 2024"},{"giver":"Anh 3","amount":1000000,"date":"2024-02-14","note":"Cho tiền đi vô"},{"giver":"Anh 4","amount":500000,"date":"2024-02-14","note":""},{"giver":"Anh 4","amount":1000000,"date":"2024-04-09","note":"Cho tiền vé xe lễ 30/4"},{"giver":"Anh 4","amount":500000,"date":"2024-04-17","note":""},{"giver":"Anh 3","amount":2000000,"date":"2024-04-29","note":"Lễ"},{"giver":"Anh 3","amount":1000000,"date":"2024-07-11","note":""},{"giver":"Anh 4","amount":500000,"date":"2024-07-17","note":""},{"giver":"Anh 4","amount":500000,"date":"2024-07-18","note":""},{"giver":"Anh 4","amount":1000000,"date":"2024-08-21","note":""},{"giver":"Anh 3","amount":1000000,"date":"2024-10-01","note":"Cho sinh nhật"},{"giver":"Anh 4","amount":1300000,"date":"2024-11-09","note":"Vé xe Tuấn Tú"},{"giver":"Anh 4","amount":2000000,"date":"2024-12-11","note":"Cho mua đồ tết"},{"giver":"Anh 4","amount":1400000,"date":"2024-12-11","note":"Vé xe Chín Nghĩa"},{"giver":"Anh 3","amount":1000000,"date":"2024-12-30","note":"Mua đồ tết"},{"giver":"Mẹ","amount":4100000,"date":"2025-01-25","note":"Bùng binh của mẹ"},{"giver":"Anh 4","amount":2500000,"date":"2025-01-29","note":"Tết 2025"},{"giver":"Anh 3","amount":500000,"date":"2025-01-29","note":"Tết 2025"},{"giver":"Anh 2","amount":500000,"date":"2025-01-29","note":"Tết 2025"},{"giver":"Anh 3","amount":2000000,"date":"2025-02-04","note":"Cho tiền vô SG xúc động"},{"giver":"Anh 4","amount":1000000,"date":"2025-04-06","note":"Vé xe lễ"},{"giver":"Anh 3","amount":2000000,"date":"2025-05-01","note":"Cho xấp 100 tờ 20k"},{"giver":"Anh 3","amount":1000000,"date":"2025-09-02","note":"Cho xấp 100 tờ 10k mới tinh"},{"giver":"Anh 4","amount":1000000,"date":"2025-08-11","note":"Vé xe"},{"giver":"Anh 4","amount":1000000,"date":"2025-10-15","note":"Cho sinh nhật Mỹ"},{"giver":"Anh 4","amount":1000000,"date":"2025-12-13","note":"Vé xe tết"},{"giver":"Anh 4","amount":2000000,"date":"2025-12-31","note":"Anh 4 được thưởng tết"},{"giver":"Anh 4","amount":1000000,"date":"2026-02-04","note":"Anh 4 cho gửi xe về quê"},{"giver":"Anh 2","amount":500000,"date":"2026-02-01","note":"Tết 2026"},{"giver":"Anh 3","amount":1000000,"date":"2026-02-01","note":"Tết 2026"},{"giver":"Anh 4","amount":2500000,"date":"2026-02-01","note":"Tết 2026"},{"giver":"Mẹ","amount":3000000,"date":"2026-02-01","note":"Bùng binh mẹ"},{"giver":"Anh 3","amount":500000,"date":"2026-02-01","note":"Tết 2026"},{"giver":"Anh 4","amount":1000000,"date":"2026-04-11","note":""}]};
       save();
@@ -2806,8 +2850,13 @@ function loadAndInit(){
     markSaved();
     _loadUndo(raw);
     hideLoadingOnPw();
-    document.getElementById('hdate').textContent=hdateText();
-    renderYear();renderMonth();renderSalary();renderAssets();renderDebt();renderGifts();initMI();
+    _writeFinCache(raw);
+    _renderAllFin();
+  }).then(()=>{
+    // Máy chưa có bản lưu của trang Cuộc sống → tải sẵn một lần, để lần đầu chuyển sang cũng hiện ngay
+    try{if(!localStorage.getItem('selami_life_cache_v1'))db.ref('life').once('value').then(sn=>{
+      if(!localStorage.getItem('selami_life_cache_v1'))localStorage.setItem('selami_life_cache_v1',JSON.stringify({v:sn.val()||{},fin:(_readFinCache()||{}).months||{},at:Date.now()}));
+    }).catch(()=>{});}catch(e){}
   }).catch(err=>{
     console.error('Firebase error:',err);
     document.getElementById('pwErr').style.color='var(--red)';
@@ -2843,6 +2892,22 @@ function init(){
   document.getElementById('hdate').textContent=hdateText();
 }
 init();
+
+// ── Lưu sẵn trang trên máy (service worker) để mở app / chuyển Tài chính ↔ Cuộc sống tức thì ──
+// Có bản app mới: nếu chị vừa mở mà chưa bấm gì thì tự tải lại cho lên bản mới; đang dùng thì để lần mở sau.
+(function(){
+  if(!('serviceWorker' in navigator))return;
+  let touched=false;const t0=Date.now();
+  ['pointerdown','keydown'].forEach(ev=>addEventListener(ev,()=>{touched=true;},true));
+  navigator.serviceWorker.addEventListener('message',e=>{
+    const d=e.data||{};if(d.type!=='selami-new')return;
+    const me=location.pathname==='/'?'/index.html':location.pathname;
+    if(d.page!==me||touched||Date.now()-t0>8000)return;
+    try{const k='selami_reload_at';if(Date.now()-(+sessionStorage.getItem(k)||0)<60000)return;sessionStorage.setItem(k,Date.now());}catch(_){return;}
+    location.reload();
+  });
+  addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{});});
+})();
 </script>
 </body>
 </html>

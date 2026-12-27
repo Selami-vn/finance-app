@@ -445,6 +445,11 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
   .nav h2{font-size:16.5px}
   #alerts{right:12px;left:12px;width:auto}
 }
+/* Chuyển Tài chính ↔ Cuộc sống: mờ dần sang trang mới thay vì giật trắng/đen */
+@view-transition{navigation:auto}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.2s;animation-timing-function:ease-out}
+.modesw{view-transition-name:modesw}
+@media (prefers-reduced-motion:reduce){::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}
 </style>
 </head>
 <body>
@@ -787,23 +792,52 @@ function lockApp(){try{flushJournal();}catch(e){}sessionStorage.removeItem('sela
 
 // ================= ĐỒNG BỘ FIREBASE =================
 let syncing=false;
+// Bản dữ liệu gần nhất lưu trên máy: mở trang là hiện ngay (không còn vòng tải), Firebase về thì cập nhật lặng lẽ
+const LCACHE='selami_life_cache_v1';
+let _live=false,_lcTimer=null,_spinT=null;
+function _readLCache(){try{const o=JSON.parse(localStorage.getItem(LCACHE)||'null');return o&&o.v?o:null;}catch(e){return null;}}
+function _writeLCache(){
+  clearTimeout(_lcTimer);_lcTimer=null;if(!_live)return;
+  try{localStorage.setItem(LCACHE,JSON.stringify({v:_shadow,fin:FIN,at:Date.now()}));}
+  catch(e){try{localStorage.removeItem(LCACHE);}catch(_){}}
+}
+function _saveLCache(){clearTimeout(_lcTimer);_lcTimer=setTimeout(_writeLCache,800);}
+addEventListener('pagehide',()=>{if(_lcTimer)_writeLCache();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&_lcTimer)_writeLCache();});
+// Máy chưa có bản lưu của trang Tài chính → tải sẵn một lần, để lần đầu chuyển sang cũng hiện ngay (chỉ đọc)
+function prefillFin(){
+  try{if(localStorage.getItem('selami_fin_cache_v1'))return;
+    db.ref('vi6').once('value').then(sn=>{const r=sn.val();if(r&&!localStorage.getItem('selami_fin_cache_v1'))localStorage.setItem('selami_fin_cache_v1',JSON.stringify(r));}).catch(()=>{});
+  }catch(e){}
+}
+function _useLife(v){
+  _shadow=JSON.parse(JSON.stringify(v)); // bản sao để biết giá trị cũ khi hoàn tác
+  L={tasks:v.tasks||{},journal:v.journal||{},repeats:v.repeats||{},spend:v.spend||{}};
+}
 function startSync(){
   if(syncing)return;syncing=true;
+  const cached=_readLCache();
+  if(cached){FIN=cached.fin||{};_useLife(cached.v);loaded=true;renderAll();fillJournal(true);scrollTimeline();}
+  else _spinT=setTimeout(()=>{if(!_live)$('loading').style.display='flex';},300); // chỉ hiện vòng tải nếu chờ lâu
   // Chỉ ĐỌC kế hoạch tháng bên Tài chính (vi6/months), không ghi gì vào đó
-  db.ref('vi6/months').on('value',sn=>{FIN=sn.val()||{};if(loaded&&view==='spend')renderSpend();},()=>{});
-  $('loading').style.display='flex';
+  db.ref('vi6/months').on('value',sn=>{FIN=sn.val()||{};_saveLCache();if(loaded&&view==='spend')renderSpend();},()=>{});
   LREF.on('value',snap=>{
     const v=snap.val()||{};
-    _shadow=JSON.parse(JSON.stringify(v)); // bản sao để biết giá trị cũ khi hoàn tác
-    L={tasks:v.tasks||{},journal:v.journal||{},repeats:v.repeats||{},spend:v.spend||{}};
-    const first=!loaded;loaded=true;
-    $('loading').style.display='none';
+    const first=!_live;
+    const same=first&&cached&&JSON.stringify(v)===JSON.stringify(cached.v); // y như bản trên máy → khỏi vẽ lại
+    _useLife(v);
+    _live=true;loaded=true;
+    clearTimeout(_spinT);$('loading').style.display='none';
+    if(first)_writeLCache();else _saveLCache(); // lần đầu lưu ngay, sau đó gom lại mới lưu
     if(drag&&drag.started){pendingRender=true;return;}
-    renderAll();
-    if(first){fixUntimed();fixLoanEntries();fillJournal(true);scrollTimeline();nudgeOverdue();}
+    if(!same)renderAll();
+    if(first){fixUntimed();fixLoanEntries();fillJournal(!cached);if(!cached)scrollTimeline();nudgeOverdue();prefillFin();}
     checkReminders();
   },err=>{
     console.error(err);
+    clearTimeout(_spinT);
+    if(loaded){toast('⚠️ Chưa đọc được dữ liệu mới, đang hiện bản lưu trên máy');return;}
+    $('loading').style.display='flex';
     $('loadMsg').innerHTML='⚠️ Không đọc được dữ liệu.<br><small>'+esc(err.message)+'</small>';
   });
 }
@@ -2011,6 +2045,22 @@ window.addEventListener('beforeunload',flushJournal);
 $('hdate').textContent=fmtLong(todayS());
 if(sessionStorage.getItem('selami_auth')==='1')unlock();
 else location.replace('index.html?to=life');
+
+// ── Lưu sẵn trang trên máy (service worker) để mở app / chuyển Tài chính ↔ Cuộc sống tức thì ──
+// Có bản app mới: nếu chị vừa mở mà chưa bấm gì thì tự tải lại cho lên bản mới; đang dùng thì để lần mở sau.
+(function(){
+  if(!('serviceWorker' in navigator))return;
+  let touched=false;const t0=Date.now();
+  ['pointerdown','keydown'].forEach(ev=>addEventListener(ev,()=>{touched=true;},true));
+  navigator.serviceWorker.addEventListener('message',e=>{
+    const d=e.data||{};if(d.type!=='selami-new')return;
+    const me=location.pathname==='/'?'/index.html':location.pathname;
+    if(d.page!==me||touched||Date.now()-t0>8000)return;
+    try{const k='selami_reload_at';if(Date.now()-(+sessionStorage.getItem(k)||0)<60000)return;sessionStorage.setItem(k,Date.now());}catch(_){return;}
+    location.reload();
+  });
+  addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{});});
+})();
 </script>
 </body>
 </html>
