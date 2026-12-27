@@ -4,8 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Selami</title>
-<link rel="icon" type="image/png" href="logo.png">
-<link rel="apple-touch-icon" href="logo.png">
+<link rel="icon" type="image/png" href="hoa-180.png">
+<link rel="apple-touch-icon" href="hoa-180.png">
+<link rel="preload" as="image" href="hoa.webp" type="image/webp" fetchpriority="high">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -166,7 +167,8 @@ select.if option{background:#1e1e28;}
 
 /* PASSWORD SCREEN */
 #pwScreen{position:fixed;inset:0;background:#0f0f13;z-index:9999;display:flex;align-items:center;justify-content:center;overflow:hidden;}
-#pwBg{position:absolute;inset:0;pointer-events:none;overflow:hidden;}
+#pwBg{position:absolute;inset:0;pointer-events:none;overflow:hidden;opacity:0;transition:opacity .45s ease;}
+#pwBg.ready{opacity:1;}
 #pwBox{background:rgba(18,18,28,0.95);backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,0.12);border-radius:20px;padding:32px 28px 20px;width:min(340px,85vw);text-align:center;position:relative;z-index:1;}@media(max-width:480px){#pwBox{padding:16px 14px 8px;width:78vw;}#pwTitle{display:none;}#pwSub{display:none;}}
 #pwLogo{margin-bottom:12px;}
 #pwTitle{font-size:20px;font-weight:700;color:#f0eff5;margin-bottom:6px;}
@@ -194,7 +196,7 @@ select.if option{background:#1e1e28;}
 (function(){
   const bg=document.getElementById('pwBg');
   const pw=document.getElementById('pwScreen');
-  const src='https://raw.githubusercontent.com/Selami-vn/finance-app/main/logo.png';
+  const src='hoa.webp'; // ảnh hoa nhẹ (62KB), tải ngay từ app; trước dùng ảnh 1,8MB trên GitHub nên mở app bị đen lâu
   const isMobile=window.innerWidth<=480;
   // Điện thoại/cảm ứng: chạm hoa là vào app, đè giữ hoa → chế độ ngắm hoa.
   // Máy tính: click hoa → ô mật khẩu, double click hoa → chế độ ngắm hoa.
@@ -213,6 +215,8 @@ select.if option{background:#1e1e28;}
 
   for(let i=0;i<COUNT;i++){
     const el=document.createElement('img');
+    el.onload=()=>bg.classList.add('ready');
+    el.onerror=()=>{if(!el.dataset.fb){el.dataset.fb='1';el.src='logo.png';}}; // dự phòng
     el.src=src;el.draggable=false;el.alt='';el.decoding='async';
     const sz=isMobile?(75+Math.random()*45):(110+Math.random()*100);
     const vx=(Math.random()-0.5)*(isMobile?1.6:1.1), vy=(Math.random()-0.5)*(isMobile?1.6:1.1);
@@ -229,6 +233,7 @@ select.if option{background:#1e1e28;}
     el.addEventListener('contextmenu',e=>e.preventDefault());
     bg.appendChild(el);flowers.push(f);
   }
+  setTimeout(()=>bg.classList.add('ready'),3000);
 
   function fx(f,dur,max,pulse){f.fxAt=performance.now();f.fxDur=dur;f.fxMax=max;f.fxPulse=pulse;}
   function buzz(p){try{navigator.vibrate&&navigator.vibrate(p);}catch(e){}}
@@ -420,7 +425,7 @@ select.if option{background:#1e1e28;}
 })();
 </script>
   <div id="pwBox"><div class="pw-inner">
-    <div id="pwLogo"><img src="https://raw.githubusercontent.com/Selami-vn/finance-app/main/logo.png" style="width:160px;height:160px;object-fit:contain"></div>
+    <div id="pwLogo"><img src="hoa.webp" style="width:160px;height:160px;object-fit:contain"></div>
     <div id="pwTitle">Selami</div>
     <div id="pwSub">Nhập mật khẩu để tiếp tục</div>
     <input type="password" id="pwInput" placeholder="••••••" onkeydown="if(event.key==='Enter')checkPw()">
@@ -430,12 +435,12 @@ select.if option{background:#1e1e28;}
 </div>
 
 <div class="header">
-  <div class="brand"><img src="logo.png" alt=""><div><div class="logo">Selami <span>·</span> Tài chính</div><div class="hdate" id="hdate"></div></div></div>
+  <div class="brand"><img src="hoa.webp" alt=""><div><div class="logo">Selami <span>·</span> Tài chính</div><div class="hdate" id="hdate"></div></div></div>
   <div style="display:flex;gap:8px;align-items:center">
     
     <button id="undoBtn" onclick="undoAction()" title="Chưa có gì để hoàn tác" style="background:var(--card2);border:1px solid var(--border);border-radius:9px;width:34px;height:34px;font-size:16px;cursor:pointer;color:var(--text2);display:none;align-items:center;justify-content:center">↩</button>
     <div class="modesw"><span class="on">Tài chính</span><a href="life.html">Cuộc sống</a></div>
-    <button id="lockBtn" onclick="lockApp(true)" title="Khoá app" aria-label="Khoá app" style="background:var(--card2);border:1px solid var(--border);border-radius:9px;width:34px;height:34px;font-size:16px;cursor:pointer;color:var(--text2);display:flex;align-items:center;justify-content:center;padding:0;overflow:hidden"><img src="logo.png" alt="" style="width:26px;height:26px;object-fit:contain;pointer-events:none" draggable="false"></button>
+    <button id="lockBtn" onclick="lockApp(true)" title="Khoá app" aria-label="Khoá app" style="background:var(--card2);border:1px solid var(--border);border-radius:9px;width:34px;height:34px;font-size:16px;cursor:pointer;color:var(--text2);display:flex;align-items:center;justify-content:center;padding:0;overflow:hidden"><img src="hoa.webp" alt="" style="width:26px;height:26px;object-fit:contain;pointer-events:none" draggable="false"></button>
   </div>
 </div>
 <div class="nav">

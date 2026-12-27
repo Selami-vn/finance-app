@@ -9,8 +9,9 @@ try{localStorage.setItem('selami_mode','life');}catch(e){}
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Selami · Cuộc sống</title>
-<link rel="icon" type="image/png" href="logo.png">
-<link rel="apple-touch-icon" href="logo.png">
+<link rel="icon" type="image/png" href="hoa-180.png">
+<link rel="apple-touch-icon" href="hoa-180.png">
+<link rel="preload" as="image" href="hoa.webp" type="image/webp" fetchpriority="high">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -452,7 +453,7 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
 <!-- ======= Khoá ======= -->
 <div id="pw" style="display:none">
   <div class="pwbox">
-    <img src="logo.png" alt="">
+    <img src="hoa.webp" alt="">
     <h1>Selami · Cuộc sống</h1>
     <p>Nhập mật khẩu Selami để mở sổ của chị</p>
     <input id="pwInput" type="password" inputmode="numeric" autocomplete="current-password" onkeydown="if(event.key==='Enter')checkPw()">
@@ -465,11 +466,11 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
 <!-- ======= Header ======= -->
 <header class="hd">
   <div class="hdin">
-    <div class="brand"><img src="logo.png" alt=""><div><b>Selami<em> <span>·</span> Cuộc sống</em></b><small id="hdate"></small></div></div>
+    <div class="brand"><img src="hoa.webp" alt=""><div><b>Selami<em> <span>·</span> Cuộc sống</em></b><small id="hdate"></small></div></div>
     <div class="sp"></div>
     <button class="ib" id="bellBtn" onclick="openNotif()" title="Thông báo" style="display:none">🔕</button>
     <div class="modesw"><a href="index.html">Tài chính</a><span class="on">Cuộc sống</span></div>
-    <button class="ib" onclick="lockApp()" title="Khoá"><img src="logo.png" alt=""></button>
+    <button class="ib" onclick="lockApp()" title="Khoá"><img src="hoa.webp" alt=""></button>
   </div>
 </header>
 
@@ -1978,7 +1979,7 @@ function showAlert(t){
     if(a==='open')openTask(t.id);
     box.remove();};
   $('alerts').prepend(box);
-  try{if(!pushSub&&'Notification' in window&&Notification.permission==='granted'){const n=new Notification('🔔 '+t.title,{body:whenTxt(t)+(t.note?' · '+t.note:''),icon:'logo.png',tag:t.id});n.onclick=()=>{focus();openTask(t.id);};}}catch(e){}
+  try{if(!pushSub&&'Notification' in window&&Notification.permission==='granted'){const n=new Notification('🔔 '+t.title,{body:whenTxt(t)+(t.note?' · '+t.note:''),icon:'hoa-180.png',tag:t.id});n.onclick=()=>{focus();openTask(t.id);};}}catch(e){}
 }
 function nudgeOverdue(){
   const n=overdueList().length;if(!n)return;
