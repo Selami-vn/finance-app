@@ -1232,7 +1232,7 @@ function gcBlockHTML(it,top,ht,w){
 function gcCardHTML(e){
   return `<div class="tc gc" onclick="openGc('${gcKey(e)}')"><div class="tx"><div class="tt">📅 ${esc(e.title)}</div><div class="tm">${gcTime(e)}${e.loc?' · 📍 '+esc(e.loc):''}</div></div></div>`;
 }
-function gcChipHTML(e){return `<div class="chip gc" style="--c:#8fb0f5;--bg:var(--gcbg)" onclick="event.stopPropagation();openGc('${gcKey(e)}')">${e.allDay?'':e.start+' '}${esc(e.title)}</div>`;}
+function gcChipHTML(e){return `<div class="chip gc" style="--c:#8fb0f5;--bg:var(--gcbg)" onclick="event.stopPropagation();openGc('${gcKey(e)}')">📅 ${e.allDay?'':e.start+' '}${esc(e.title)}</div>`;}
 function renderGcAll(){
   const el=$('gcAll');if(!el)return;
   el.innerHTML=gcOn(cur).filter(e=>e.allDay).map(e=>`<span onclick="openGc('${gcKey(e)}')">📅 ${esc(e.title)}</span>`).join('');
