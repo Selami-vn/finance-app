@@ -1267,7 +1267,7 @@ function openGc(k){
   const [y,m,dd]=e.date.split('-').map(Number);
   $('gmBody').innerHTML=`<div class="gch">${esc(e.title)}</div>
     <div class="gcl">🕘 ${gcTime(e)} · ${dl}</div>${loc}
-    <div class="gcnote">Lịch này lấy từ Google Calendar, chỉ để xem. Muốn sửa, dời hay huỷ thì chị làm bên Google Calendar, app sẽ tự cập nhật theo.</div>
+    <div class="gcnote">Sửa, dời hay huỷ bên Google Calendar, app tự cập nhật theo.</div>
     <div class="mact"><div class="sp"></div><a class="btn sm ghost" style="text-decoration:none" target="_blank" rel="noopener" href="https://calendar.google.com/calendar/r/day/${y}/${m}/${dd}">Mở Google Calendar</a></div>`;
   $('gm').classList.add('open');
 }
