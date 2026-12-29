@@ -1236,6 +1236,7 @@ function renderGcAll(){
 function renderGcBtn(){
   const b=$('gcBtn');if(!b)return;
   const on=!!gcUrl();
+  b.style.display=on&&!gcErr?'none':''; // đã nối và chạy tốt thì ẩn cho gọn; chưa nối hoặc lỗi mới hiện
   b.className='gcb'+(on?(gcErr?' err':''):' off');
   b.textContent=!on?'📅 Nối Google Calendar':gcErr?'📅 Lịch Google lỗi':gcBusy&&!GC.at?'📅 Đang tải lịch…':'📅 Google Calendar';
 }
@@ -1269,7 +1270,7 @@ function openGc(k){
   $('gmBody').innerHTML=`<div class="gch">${esc(e.title)}</div>
     <div class="gcl">🕘 ${gcTime(e)} · ${dl}</div>${loc}
     <div class="gcnote">Sửa, dời hay huỷ bên Google Calendar, app tự cập nhật theo.</div>
-    <div class="mact"><div class="sp"></div><a class="btn sm ghost" style="text-decoration:none" target="_blank" rel="noopener" href="https://calendar.google.com/calendar/r/day/${y}/${m}/${dd}">Mở Google Calendar</a></div>`;
+    <div class="mact"><button class="btn sm ghost" onclick="closeGm();openGs()">⚙️ Cài đặt nối lịch</button><div class="sp"></div><a class="btn sm ghost" style="text-decoration:none" target="_blank" rel="noopener" href="https://calendar.google.com/calendar/r/day/${y}/${m}/${dd}">Mở Google Calendar</a></div>`;
   $('gm').classList.add('open');
 }
 function closeGm(){$('gm').classList.remove('open');}
