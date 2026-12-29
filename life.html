@@ -480,13 +480,11 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
 .mgrid.lunar{gap:7px}
 .mgrid.lunar .mc{min-height:88px;align-items:center;justify-content:center;gap:4px;text-align:center;background:rgba(255,255,255,.78);border-radius:16px}
 .mgrid.lunar .ls{font-size:28px;font-weight:700;line-height:1;color:var(--ink);letter-spacing:-.5px}
-.mgrid.lunar .ll{font-size:14px;color:var(--ink2);line-height:1}
+.mgrid.lunar .ll{font-size:14px;color:var(--accent);line-height:1}
 .mgrid.lunar .ll b{font-weight:600}
-.mgrid.lunar .ll i{font-style:normal;font-weight:500;color:var(--ink3)}
-.mgrid.lunar .ll::before{content:'☾ ';color:#c9b8dc;font-size:11px}
+.mgrid.lunar .ll i{font-style:normal;font-weight:500;color:#f29ab4}
 .mgrid.lunar .lt{font-size:10.5px;font-weight:600;color:var(--accent);letter-spacing:.02em}
 .mgrid.lunar .mc.lh .ll,.mgrid.lunar .mc.lh .ll i,.mgrid.lunar .mc.lh .ll::before{color:var(--accent)}
-.mgrid.lunar .mc.sun .ls{color:var(--accent)}
 .mgrid.lunar .mc.today{background:#fff;border:1.5px solid var(--accent)}
 .mgrid.lunar .mc.dim{opacity:.35}
 @media(max-width:600px){
@@ -494,7 +492,6 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
   .mgrid.lunar .mc{min-height:64px;padding:4px 1px;border-radius:13px;gap:3px}
   .mgrid.lunar .ls{font-size:20px}
   .mgrid.lunar .ll{font-size:11.5px}
-  .mgrid.lunar .ll::before{content:''}
   .mgrid.lunar .lt{font-size:8.5px}
 }
 </style>
@@ -1036,7 +1033,7 @@ function renderNav(){
   else if(view==='month'){const d=parseD(cur);
     if(lunarMode){const a=lun(ymd(new Date(d.getFullYear(),d.getMonth(),1))),b=lun(ymd(new Date(d.getFullYear(),d.getMonth()+1,0)));
       const yn=a.y===b.y?LUNAR.yearName(a.y):LUNAR.yearName(a.y)+' – '+LUNAR.yearName(b.y);
-      h=`Tháng ${d.getMonth()+1}, ${d.getFullYear()}<small>☾ ${a.d}/${a.m} – ${b.d}/${b.m} · ${yn}</small>`;}
+      h=`Tháng ${d.getMonth()+1}, ${d.getFullYear()}<small>Âm lịch ${a.d}/${a.m} – ${b.d}/${b.m} · ${yn}</small>`;}
     else h=`Tháng ${d.getMonth()+1}, ${d.getFullYear()}<small>Năm ${LUNAR.yearName(lun(cur).y)}</small>`;}
   else{const dd=daysBetween(todayS(),cur);const rel=dd===0?'Hôm nay':dd===1?'Ngày mai':dd===-1?'Hôm qua':dd>0?`${dd} ngày nữa`:`${-dd} ngày trước`;
     h=`${fmtLong(cur)}<small>${rel} · ${lun(cur).d}/${lun(cur).m}${lun(cur).leap?' nhuận':''} âm lịch</small>`;}
