@@ -511,9 +511,9 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
   </div>
 
   <div class="nav">
-    <button class="arr" onclick="step(-1)" aria-label="Tuần trước" title="Tuần trước">‹</button>
+    <button class="arr" onclick="step(-1)" aria-label="Lùi" title="Lùi">‹</button>
     <h2 id="navTitle"></h2>
-    <button class="arr" onclick="step(1)" aria-label="Tuần sau" title="Tuần sau">›</button>
+    <button class="arr" onclick="step(1)" aria-label="Tới" title="Tới">›</button>
     <button class="pill" onclick="goToday()">Hôm nay</button>
   </div>
 
@@ -966,6 +966,7 @@ const overdueList=()=>allTasks().filter(isOver).sort((a,b)=>a.date.localeCompare
 // ================= ĐIỀU HƯỚNG =================
 function setView(v){
   if(view==='journal')flushJournal();
+  if(v==='week'&&view!=='week')wkFrom=null;
   if(v==='spend')setTimeout(()=>$('spInput').focus(),50);
   view=v;
   document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
@@ -977,16 +978,20 @@ function setView(v){
 }
 function setCur(ds){
   if(view==='journal')flushJournal();
+  if(wkFrom&&(ds<wkFrom||ds>addD(wkFrom,6)))wkFrom=null; // chọn ngày ngoài khung tuần → về tuần thứ Hai–CN chứa ngày đó
   const changed=ds!==cur;cur=ds;renderAll();
   if(view==='journal')fillJournal(true);
   if(changed&&view==='day')scrollTimeline();
 }
+// Khung xem Tuần: 7 ngày bắt đầu từ wkFrom (null = thứ Hai của tuần đang chọn); mũi tên trượt khung đi 1 ngày
+let wkFrom=null;
+const wkStart=()=>wkFrom||weekStart(cur);
 function step(n){
-  if(view==='week')setCur(addD(cur,7*n));
+  if(view==='week'){wkFrom=addD(wkStart(),n);setCur(addD(cur,n));}
   else if(view==='month'){const d=parseD(cur);setCur(ymd(new Date(d.getFullYear(),d.getMonth()+n,1)));}
-  else setCur(addD(cur,7*n));
+  else setCur(addD(cur,n));
 }
-function goToday(){setCur(todayS());}
+function goToday(){wkFrom=null;setCur(todayS());}
 function goDay(ds){cur=ds;setView('day');}
 
 // ================= VẼ =================
@@ -1004,7 +1009,7 @@ function renderAll(){
 }
 function renderNav(){
   let h;
-  if(view==='week'){const ws=weekStart(cur),we=addD(ws,6),a=parseD(ws),b=parseD(we);
+  if(view==='week'){const ws=wkStart(),we=addD(ws,6),a=parseD(ws),b=parseD(we);
     h=a.getMonth()===b.getMonth()?`${a.getDate()} – ${b.getDate()} tháng ${b.getMonth()+1}`:`${a.getDate()}/${a.getMonth()+1} – ${b.getDate()}/${b.getMonth()+1}`;
     h+=`<small>${ws<=todayS()&&todayS()<=we?'Tuần này':'Năm '+b.getFullYear()}</small>`;}
   else if(view==='month'){const d=parseD(cur);h=`Tháng ${d.getMonth()+1}, ${d.getFullYear()}<small>Năm ${LUNAR.yearName(lun(cur).y)}</small>`;}
@@ -1164,7 +1169,7 @@ function weekList(ts){
   if(g)h+='</div>';return h;
 }
 function renderWeek(){
-  const ws=weekStart(cur),td=todayS();let h='';
+  const ws=wkStart(),td=todayS();let h='';
   for(let i=0;i<7;i++){
     const ds=addD(ws,i),d=parseD(ds),ts=tasksOn(ds),j=L.journal[ds],mood=j&&j.mood?MOODS.find(m=>m.v===j.mood)?.e:'';
     const done=ts.filter(t=>t.done).length;
