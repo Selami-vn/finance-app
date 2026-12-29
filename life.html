@@ -477,19 +477,25 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
 .mtop .sp{flex:1}
 .lunb{padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:#fff;font-weight:600;font-size:12.5px;color:var(--ink2)}
 .lunb.on{background:var(--accent);border-color:var(--accent);color:#fff}
-.mgrid.lunar .mc{min-height:92px;align-items:center;justify-content:center;gap:1px;text-align:center}
-.mgrid.lunar .ls{font-size:30px;font-weight:800;line-height:1.05;color:var(--ink)}
-.mgrid.lunar .ll{font-size:17px;font-weight:700;color:#8b7ba6;line-height:1.2}
-.mgrid.lunar .ll small{font-size:11px;font-weight:600}
-.mgrid.lunar .lt{font-size:11px;font-weight:700;color:var(--accent)}
-.mgrid.lunar .mc.lh .ll{color:var(--accent)}
-.mgrid.lunar .mc.sun .ls{color:#e0484f}
-.mgrid.lunar .mc.today{background:#fff1f5}
+.mgrid.lunar{gap:7px}
+.mgrid.lunar .mc{min-height:88px;align-items:center;justify-content:center;gap:4px;text-align:center;background:rgba(255,255,255,.78);border-radius:16px}
+.mgrid.lunar .ls{font-size:32px;font-weight:300;line-height:1;color:var(--ink);letter-spacing:-.03em}
+.mgrid.lunar .ll{font-size:14.5px;color:var(--ink2);line-height:1}
+.mgrid.lunar .ll b{font-weight:500}
+.mgrid.lunar .ll i{font-style:normal;color:var(--ink3)}
+.mgrid.lunar .ll::before{content:'☾ ';color:#c9b8dc;font-size:11px}
+.mgrid.lunar .lt{font-size:10.5px;font-weight:600;color:var(--accent);letter-spacing:.02em}
+.mgrid.lunar .mc.lh .ll,.mgrid.lunar .mc.lh .ll i,.mgrid.lunar .mc.lh .ll::before{color:var(--accent)}
+.mgrid.lunar .mc.sun .ls{color:var(--accent)}
+.mgrid.lunar .mc.today{background:#fff;border:1.5px solid var(--accent)}
+.mgrid.lunar .mc.dim{opacity:.35}
 @media(max-width:600px){
-  .mgrid.lunar .mc{min-height:66px;padding:4px 2px}
-  .mgrid.lunar .ls{font-size:21px}
-  .mgrid.lunar .ll{font-size:13px}
-  .mgrid.lunar .lt{font-size:9.5px}
+  .mgrid.lunar{gap:5px}
+  .mgrid.lunar .mc{min-height:64px;padding:4px 1px;border-radius:13px;gap:3px}
+  .mgrid.lunar .ls{font-size:22px}
+  .mgrid.lunar .ll{font-size:11.5px}
+  .mgrid.lunar .ll::before{content:''}
+  .mgrid.lunar .lt{font-size:8.5px}
 }
 </style>
 </head>
@@ -1030,7 +1036,7 @@ function renderNav(){
   else if(view==='month'){const d=parseD(cur);
     if(lunarMode){const a=lun(ymd(new Date(d.getFullYear(),d.getMonth(),1))),b=lun(ymd(new Date(d.getFullYear(),d.getMonth()+1,0)));
       const yn=a.y===b.y?LUNAR.yearName(a.y):LUNAR.yearName(a.y)+' – '+LUNAR.yearName(b.y);
-      h=`Tháng ${d.getMonth()+1}, ${d.getFullYear()}<small>Âm lịch ${a.d}/${a.m} → ${b.d}/${b.m} · ${yn}</small>`;}
+      h=`Tháng ${d.getMonth()+1}, ${d.getFullYear()}<small>☾ ${a.d}/${a.m} – ${b.d}/${b.m} · ${yn}</small>`;}
     else h=`Tháng ${d.getMonth()+1}, ${d.getFullYear()}<small>Năm ${LUNAR.yearName(lun(cur).y)}</small>`;}
   else{const dd=daysBetween(todayS(),cur);const rel=dd===0?'Hôm nay':dd===1?'Ngày mai':dd===-1?'Hôm qua':dd>0?`${dd} ngày nữa`:`${-dd} ngày trước`;
     h=`${fmtLong(cur)}<small>${rel} · ${lun(cur).d}/${lun(cur).m}${lun(cur).leap?' nhuận':''} âm lịch</small>`;}
@@ -1214,7 +1220,7 @@ function renderMonth(){
       for(let i=0;i<7;i++){
         const dd=parseD(ds),l=lun(ds),lh=l.d===1||l.d===15;
         h+=`<div class="mc ${dd.getMonth()!==mo?'dim':''} ${ds===td?'today':''} ${lh?'lh':''} ${i===6?'sun':''}" onclick="goDay('${ds}')">
-          <div class="ls">${dd.getDate()}</div><div class="ll">${l.d}/${l.m}${l.leap?'<small> nhuận</small>':''}</div>${l.d===1?'<div class="lt">Mùng 1</div>':l.d===15?'<div class="lt">Rằm</div>':''}</div>`;
+          <div class="ls">${dd.getDate()}</div><div class="ll"><b>${l.d}</b><i>/${l.m}${l.leap?' nhuận':''}</i></div>${l.d===1?'<div class="lt">Mùng 1</div>':l.d===15?'<div class="lt">Rằm</div>':''}</div>`;
         ds=addD(ds,1);
       }
       if(ds>last)break;
