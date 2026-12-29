@@ -1,8 +1,9 @@
 {
   "name": "selami",
   "private": true,
-  "description": "Selami: Tài chính + Cuộc sống. Thư mục api/ là các hàm gửi thông báo nhắc việc chạy trên Vercel.",
+  "description": "Selami: Tài chính + Cuộc sống. Thư mục api/ là các hàm chạy trên Vercel: gửi thông báo nhắc việc, đọc lịch Google Calendar.",
   "dependencies": {
-    "web-push": "^3.6.7"
+    "web-push": "^3.6.7",
+    "ical.js": "1.5.0"
   }
 }

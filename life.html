@@ -450,6 +450,28 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.2s;animation-timing-function:ease-out}
 .modesw{view-transition-name:modesw}
 @media (prefers-reduced-motion:reduce){::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}
+/* ---------- Lịch Google Calendar (chỉ xem, màu xanh đậm) ---------- */
+:root{--gc:#1f4fc4;--gc2:#173c99}
+.blk.gc{background:linear-gradient(135deg,#2a5ad6,var(--gc2));border-left:3.5px solid #0f2a73;color:#fff;padding-left:9px;cursor:pointer;box-shadow:0 2px 8px rgba(23,60,153,.25)}
+.blk.gc .bm{color:rgba(255,255,255,.85)}
+.blk.gc:hover{box-shadow:0 4px 14px rgba(23,60,153,.35)}
+.tc.gc{background:linear-gradient(135deg,#2a5ad6,var(--gc2));border-color:transparent;border-left:3.5px solid #0f2a73;color:#fff;cursor:pointer}
+.tc.gc .tm{color:rgba(255,255,255,.85)}
+.chip.gc{background:var(--gc);color:#fff;border-left-color:#0f2a73;cursor:pointer}
+.gcall{display:flex;flex-wrap:wrap;gap:6px;margin:-2px 0 10px}
+.gcall:empty{display:none}
+.gcall span{background:var(--gc);color:#fff;border-radius:9px;padding:4px 10px;font-size:12px;font-weight:600;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gcb{font-size:11.5px;font-weight:600;color:var(--gc);background:#e8efff;border-radius:999px;padding:4px 10px;white-space:nowrap}
+.gcb.off{color:var(--ink2);background:#f3eef6}
+.gcb.err{color:var(--red);background:var(--redbg)}
+.gch{font-size:17px;font-weight:700;line-height:1.35;margin-bottom:6px}
+.gcl{font-size:13px;color:var(--ink2);margin-bottom:6px;line-height:1.5}
+.gcl a{color:var(--gc);font-weight:600}
+.gcnote{font-size:12px;color:var(--ink3);background:#f5f7ff;border-radius:12px;padding:9px 11px;margin:10px 0 12px;line-height:1.5}
+.gcsteps{font-size:12.5px;color:var(--ink2);line-height:1.55;margin:4px 0 0 18px}
+.gcsteps li{margin-bottom:3px}
+.gcst{font-size:12.5px;border-radius:12px;padding:9px 11px;margin-bottom:11px;background:#eef3ff;color:var(--gc2);font-weight:600}
+.gcst.err{background:var(--redbg);color:var(--red)}
 </style>
 </head>
 <body>
@@ -513,7 +535,8 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
         <div class="tlist" id="inbox" data-drop="inbox"></div>
       </div>
       <div class="card tlc">
-        <div class="ch">Lịch trong ngày</div>
+        <div class="ch">Lịch trong ngày<span class="sp"></span><button class="gcb off" id="gcBtn" onclick="openGs()">📅 Nối Google Calendar</button></div>
+        <div class="gcall" id="gcAll"></div>
         <div class="tlwrap" id="tlwrap"><div class="tl" id="timeline" data-drop="timeline"></div></div>
       </div>
       <div class="card" id="upC"></div>
@@ -631,6 +654,19 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
       <div class="sp"></div>
       <button class="btn" onclick="saveTask()">Lưu</button>
     </div>
+  </div>
+</div>
+
+<div class="mbg" id="gm" onclick="if(event.target===this)closeGm()">
+  <div class="modal">
+    <h3><span>📅 Lịch từ Google Calendar</span><button onclick="closeGm()" aria-label="Đóng">×</button></h3>
+    <div id="gmBody"></div>
+  </div>
+</div>
+<div class="mbg" id="gs" onclick="if(event.target===this)closeGs()">
+  <div class="modal">
+    <h3><span>📅 Nối Google Calendar</span><button onclick="closeGs()" aria-label="Đóng">×</button></h3>
+    <div id="gsBody"></div>
   </div>
 </div>
 
@@ -831,7 +867,7 @@ function startSync(){
     if(first)_writeLCache();else _saveLCache(); // lần đầu lưu ngay, sau đó gom lại mới lưu
     if(drag&&drag.started){pendingRender=true;return;}
     if(!same)renderAll();
-    if(first){fixUntimed();fixLoanEntries();fillJournal(!cached);if(!cached)scrollTimeline();nudgeOverdue();prefillFin();}
+    if(first){fixUntimed();fixLoanEntries();fillJournal(!cached);if(!cached)scrollTimeline();nudgeOverdue();prefillFin();gcSync(false);}
     checkReminders();
   },err=>{
     console.error(err);
@@ -1070,9 +1106,10 @@ function renderTimeline(){
   el.style.height=((END_H-START_H)*HPX)+'px';
   let h='';
   for(let i=START_H;i<=END_H;i++){const y=(i-START_H)*HPX;h+=`<div class="hr" style="top:${y}px"><span>${pad(i%24)}:00</span></div>`;if(i<END_H)h+=`<div class="hr half" style="top:${y+HPX/2}px"></div>`;}
-  layoutCols(tasksOn(cur).filter(t=>t.start&&!isNho(t))).forEach(it=>{
-    const t=it.t,d=t.dur||60,top=Math.max(0,(it.s-START_H*60)/60*HPX),ht=Math.max(d/60*HPX-2,24),over=isOver(t);
+  layoutCols(tasksOn(cur).filter(t=>t.start&&!isNho(t)).concat(gcItems(cur))).forEach(it=>{
+    const t=it.t,d=t.dur||60,top=Math.max(0,(it.s-START_H*60)/60*HPX),ht=Math.max(d/60*HPX-2,24),over=!t.gc&&isOver(t);
     const w=`(100% - 52px) / ${it.n}`;
+    if(t.gc){h+=gcBlockHTML(it,top,ht,w);return;}
     h+=`<div class="blk ${t.done?'done':''} ${over?'over':''} ${ht>60?'tall':''} ${ht<40?'short':''}" data-id="${t.id}" style="${cvar(t)};top:${top}px;height:${ht}px;left:calc(50px + ${w} * ${it.col});width:calc(${w} - 4px)"
       onpointerdown="pd(event,'${t.id}','block')" onclick="clickTask(event,'${t.id}')">
       <button class="chk" onpointerdown="event.stopPropagation()" onclick="toggleDone(event,'${t.id}')" aria-label="Hoàn thành"></button>
@@ -1090,6 +1127,7 @@ function renderTimeline(){
   if(cur===todayS()){const m=nowMin();if(m>=START_H*60)h+=`<div class="nowl" style="top:${(m-START_H*60)/60*HPX}px"></div>`;}
   h+=`<div class="prev" id="prev" style="display:none"><b></b></div>`;
   el.innerHTML=h;
+  renderGcAll();renderGcBtn();
 }
 function scrollTimeline(){
   requestAnimationFrame(()=>{
@@ -1119,6 +1157,7 @@ function renderMiniJ(){
 function weekList(ts){
   let h='',g=null;
   for(const t of ts){
+    if(t.gc){if(g){h+='</div>';g=null;}h+=gcCardHTML(t.gc);continue;}
     if(isNho(t)){const k=t.start||'';if(!g||g.k!==k){if(g)h+='</div>';g={k};h+=`<div class="wng"><div class="ngh">🔔 ${k||'Cần nhớ'}</div>`;}h+=nhoHTML(t);}
     else{if(g){h+='</div>';g=null;}h+=cardHTML(t);}
   }
@@ -1131,7 +1170,7 @@ function renderWeek(){
     const done=ts.filter(t=>t.done).length;
     h+=`<div class="wcol ${ds===td?'today':''}" data-drop="day" data-date="${ds}">
       <div class="wh" onclick="goDay('${ds}')"><b>${WD[d.getDay()]}</b><span>${d.getDate()}</span><small style="color:var(--ink3);font-size:11px">${ts.length?done+'/'+ts.length:''}</small><i>${mood||''}</i></div>
-      <div class="tlist">${weekList(ts)}</div>
+      <div class="tlist">${weekList(ts.concat(gcOn(ds).map(e=>({start:e.allDay?'':e.start,created:0,gc:e}))).sort(byTime))}</div>
       <button class="wadd" onclick="newTask('${ds}')">＋ Thêm việc</button></div>`;
   }
   $('wboard').innerHTML=h;
@@ -1143,16 +1182,127 @@ function renderMonth(){
   let ds=start;
   while(true){
     for(let i=0;i<7;i++){
-      const dd=parseD(ds),ts=tasksOn(ds),j=L.journal[ds],mood=j&&j.mood?MOODS.find(m=>m.v===j.mood)?.e:'';
+      const dd=parseD(ds),ts=tasksOn(ds).concat(gcOn(ds).map(e=>({start:e.allDay?'':e.start,created:0,gc:e}))).sort(byTime),j=L.journal[ds],mood=j&&j.mood?MOODS.find(m=>m.v===j.mood)?.e:'';
       h+=`<div class="mc ${dd.getMonth()!==mo?'dim':''} ${ds===td?'today':''}" data-drop="day" data-date="${ds}" onclick="goDay('${ds}')">
         <div class="mh"><span>${dd.getDate()}</span><small class="ml ${lun(ds).d===1||lun(ds).d===15?'lh':''}">${mood?`<i class="mmo">${mood}</i>`:''}${lunShort(lun(ds))}</small></div>
-        ${ts.slice(0,3).map(t=>`<div class="chip ${isNho(t)?'nho':''} ${t.done?'done':''} ${isOver(t)?'over':''}" data-id="${t.id}" style="${cvar(t)}" onpointerdown="pd(event,'${t.id}','card')" onclick="event.stopPropagation();clickTask(event,'${t.id}')">${isNho(t)?'🔔':''}${t.big?'⭐':''}${t.start?t.start+' ':''}${esc(t.title)}</div>`).join('')}
+        ${ts.slice(0,3).map(t=>t.gc?gcChipHTML(t.gc):`<div class="chip ${isNho(t)?'nho':''} ${t.done?'done':''} ${isOver(t)?'over':''}" data-id="${t.id}" style="${cvar(t)}" onpointerdown="pd(event,'${t.id}','card')" onclick="event.stopPropagation();clickTask(event,'${t.id}')">${isNho(t)?'🔔':''}${t.big?'⭐':''}${t.start?t.start+' ':''}${esc(t.title)}</div>`).join('')}
         ${ts.length>3?`<div class="more">+${ts.length-3}</div>`:''}</div>`;
       ds=addD(ds,1);
     }
     if(ds>last)break;
   }
   $('mgrid').innerHTML=h;
+}
+
+// ================= GOOGLE CALENDAR (chỉ xem) =================
+// Link lịch chỉ lưu trên máy này (localStorage), không lưu lên Firebase. Lịch hẹn cũng chỉ lưu trên máy để hiện ngay.
+const GCK='selami_gcal_url',GCC='selami_gcal_cache_v1';
+let GC={events:[],at:0,name:''},gcBusy=false,gcErr='',_gcIdx=null,_gcIdxOf=null;
+try{const o=JSON.parse(localStorage.getItem(GCC)||'null');if(o&&Array.isArray(o.events))GC=o;}catch(e){}
+function gcUrl(){try{return localStorage.getItem(GCK)||'';}catch(e){return '';}}
+function gcIndex(){
+  if(_gcIdxOf===GC)return _gcIdx;
+  const ix={};
+  for(const e of GC.events){
+    if(e.allDay){let d=e.date,n=0;const end=e.endDate&&e.endDate>e.date?e.endDate:addD(e.date,1);while(d<end&&n++<62){(ix[d]=ix[d]||[]).push(e);d=addD(d,1);}}
+    else (ix[e.date]=ix[e.date]||[]).push(e);
+  }
+  _gcIdx=ix;_gcIdxOf=GC;return ix;
+}
+const gcOn=ds=>gcUrl()?(gcIndex()[ds]||[]):[];
+const gcEnd=e=>e.endDate&&e.endDate>e.date?END_H*60:Math.max(t2m(e.end||e.start)||0,t2m(e.start)+15);
+// Lịch hẹn có giờ → dạng giống việc để xếp cột chung trên khung giờ (không trùng đè lên việc của chị)
+const gcItems=ds=>gcOn(ds).filter(e=>!e.allDay&&e.start).map(e=>({id:'gc:'+e.id,start:e.start,dur:Math.max(15,gcEnd(e)-t2m(e.start)),created:0,gc:e}));
+const gcKey=e=>encodeURIComponent(e.id);
+function gcFind(k){const id=decodeURIComponent(k);return GC.events.find(e=>e.id===id);}
+function gcTime(e){return e.allDay?'Cả ngày':`${e.start}–${e.end||''}${e.endDate&&e.endDate>e.date?' (hôm sau)':''}`;}
+function gcBlockHTML(it,top,ht,w){
+  const e=it.t.gc;
+  return `<div class="blk gc ${ht>60?'tall':''} ${ht<40?'short':''}" style="top:${top}px;height:${ht}px;left:calc(50px + ${w} * ${it.col});width:calc(${w} - 4px)" onclick="openGc('${gcKey(e)}')">
+    <div class="bt">📅 ${esc(e.title)}</div><div class="bm">${gcTime(e)}${e.loc?' · 📍 '+esc(e.loc):''}</div></div>`;
+}
+function gcCardHTML(e){
+  return `<div class="tc gc" onclick="openGc('${gcKey(e)}')"><div class="tx"><div class="tt">📅 ${esc(e.title)}</div><div class="tm">${gcTime(e)}${e.loc?' · 📍 '+esc(e.loc):''}</div></div></div>`;
+}
+function gcChipHTML(e){return `<div class="chip gc" style="--c:var(--gc);--bg:var(--gc)" onclick="event.stopPropagation();openGc('${gcKey(e)}')">${e.allDay?'':e.start+' '}${esc(e.title)}</div>`;}
+function renderGcAll(){
+  const el=$('gcAll');if(!el)return;
+  el.innerHTML=gcOn(cur).filter(e=>e.allDay).map(e=>`<span onclick="openGc('${gcKey(e)}')">📅 ${esc(e.title)}</span>`).join('');
+}
+function renderGcBtn(){
+  const b=$('gcBtn');if(!b)return;
+  const on=!!gcUrl();
+  b.className='gcb'+(on?(gcErr?' err':''):' off');
+  b.textContent=!on?'📅 Nối Google Calendar':gcErr?'📅 Lịch Google lỗi':gcBusy&&!GC.at?'📅 Đang tải lịch…':'📅 Google Calendar';
+}
+async function gcSync(force){
+  const url=gcUrl();if(!url||gcBusy)return;
+  if(!force&&Date.now()-(GC.at||0)<2*60e3)return;
+  gcBusy=true;renderGcBtn();
+  try{
+    const td=todayS();
+    const r=await fetch('/api/gcal',{method:'POST',headers:{'content-type':'application/json'},
+      body:JSON.stringify({url,from:addD(td,-60),to:addD(td,180),tz:(Intl.DateTimeFormat().resolvedOptions().timeZone||'Asia/Ho_Chi_Minh')})});
+    let j={};try{j=await r.json();}catch(_){}
+    if(!r.ok||j.error)throw new Error(j.error||('Lỗi '+r.status));
+    if(url!==gcUrl())return; // vừa đổi link trong lúc tải
+    const changed=JSON.stringify(j.events)!==JSON.stringify(GC.events);
+    GC={events:j.events||[],at:Date.now(),name:j.name||''};
+    try{localStorage.setItem(GCC,JSON.stringify(GC));}catch(_){}
+    gcErr='';
+    if(changed&&loaded)renderAll();
+  }catch(e){gcErr=e.message||'Không tải được lịch';}
+  finally{gcBusy=false;renderGcBtn();if($('gs').classList.contains('open'))renderGs();}
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)gcSync(false);});
+setInterval(()=>{if(!document.hidden)gcSync(false);},5*60e3);
+
+function openGc(k){
+  const e=gcFind(k);if(!e)return;
+  const d=parseD(e.date),dl=`${WDL[d.getDay()]}, ${d.getDate()}/${d.getMonth()+1}/${d.getFullYear()}`;
+  const loc=e.loc?`<div class="gcl">📍 <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(e.loc)}" target="_blank" rel="noopener">${esc(e.loc)}</a></div>`:'';
+  const [y,m,dd]=e.date.split('-').map(Number);
+  $('gmBody').innerHTML=`<div class="gch">${esc(e.title)}</div>
+    <div class="gcl">🕘 ${gcTime(e)} · ${dl}</div>${loc}
+    <div class="gcnote">Lịch này lấy từ Google Calendar, chỉ để xem. Muốn sửa, dời hay huỷ thì chị làm bên Google Calendar, app sẽ tự cập nhật theo.</div>
+    <div class="mact"><div class="sp"></div><a class="btn sm ghost" style="text-decoration:none" target="_blank" rel="noopener" href="https://calendar.google.com/calendar/r/day/${y}/${m}/${dd}">Mở Google Calendar</a></div>`;
+  $('gm').classList.add('open');
+}
+function closeGm(){$('gm').classList.remove('open');}
+function openGs(){renderGs();$('gs').classList.add('open');}
+function closeGs(){$('gs').classList.remove('open');}
+function renderGs(){
+  const on=!!gcUrl(),n=GC.events.length;
+  const at=GC.at?new Date(GC.at):null,atS=at?`${pad(at.getHours())}:${pad(at.getMinutes())} ${at.toDateString()===new Date().toDateString()?'hôm nay':at.getDate()+'/'+(at.getMonth()+1)}`:'';
+  const st=!on?'':gcErr?`<div class="gcst err">⚠️ ${esc(gcErr)}</div>`:gcBusy&&!GC.at?`<div class="gcst">Đang tải lịch…</div>`:
+    `<div class="gcst">✓ Đã nối${GC.name?' lịch '+esc(GC.name):''} · ${n} lịch hẹn trong khoảng 2 tháng trước đến 6 tháng tới${atS?' · cập nhật lúc '+atS:''}</div>`;
+  $('gsBody').innerHTML=`${st}<div id="gsMsg"></div>
+    <div class="fld"><label>Link lịch (Địa chỉ bí mật ở định dạng iCal)</label>
+      <textarea class="inp" id="gsUrl" rows="3" placeholder="https://calendar.google.com/calendar/ical/…/basic.ics" autocomplete="off" autocapitalize="off" spellcheck="false">${esc(gcUrl())}</textarea></div>
+    <details ${on?'':'open'}><summary style="font-size:12.5px;font-weight:600;cursor:pointer;color:var(--ink2)">Cách lấy link (làm trên máy tính, 1 phút)</summary>
+      <ol class="gcsteps">
+        <li>Mở <b>calendar.google.com</b>, bấm ⚙️ → <b>Cài đặt</b> (Settings).</li>
+        <li>Cột bên trái, mục <b>Cài đặt cho lịch của tôi</b> (Settings for my calendars), bấm vào lịch mang tên email của chị.</li>
+        <li>Kéo xuống phần <b>Tích hợp lịch</b> (Integrate calendar), copy dòng <b>Địa chỉ bí mật ở định dạng iCal</b> (Secret address in iCal format).</li>
+        <li>Dán vào ô trên rồi bấm <b>Lưu</b>.</li>
+      </ol></details>
+    <div class="gcnote">🔒 Ai có link này cũng xem được lịch của chị, nên app chỉ giữ link trên máy này, không lưu lên Firebase. Điện thoại và máy tính mỗi máy dán một lần.<br>Không thấy dòng “Địa chỉ bí mật”? Có thể công ty đã tắt, chị nhắn em để làm cách khác.</div>
+    <div class="mact">${on?'<button class="btn sm dangerous" onclick="gcOff()">Ngắt kết nối</button>':''}<div class="sp"></div>
+      ${on?'<button class="btn sm ghost" onclick="gcSync(true)">Cập nhật ngay</button>':''}<button class="btn" onclick="gcSave()">Lưu</button></div>`;
+}
+function gcSave(){
+  const v=($('gsUrl').value||'').trim();
+  if(!v){gcOff();return;}
+  if(!/^(https|webcal):\/\/(calendar\.google\.com|www\.google\.com|script\.google\.com)\//i.test(v)){$('gsMsg').innerHTML='<div class="gcst err">⚠️ Link chưa đúng: chị copy dòng “Địa chỉ bí mật ở định dạng iCal”, bắt đầu bằng https://calendar.google.com</div>';return;}
+  const same=v===gcUrl();
+  try{localStorage.setItem(GCK,v);}catch(_){}
+  if(!same){GC={events:[],at:0,name:''};try{localStorage.removeItem(GCC);}catch(_){}}
+  gcErr='';renderGs();renderGcBtn();gcSync(true);
+}
+function gcOff(){
+  try{localStorage.removeItem(GCK);localStorage.removeItem(GCC);}catch(_){}
+  GC={events:[],at:0,name:''};gcErr='';renderGs();renderGcBtn();if(loaded)renderAll();
+  toast('Đã ngắt Google Calendar trên máy này');
 }
 
 // ================= THAO TÁC VIỆC =================
