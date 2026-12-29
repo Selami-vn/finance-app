@@ -472,6 +472,25 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
 .gcsteps li{margin-bottom:3px}
 .gcst{font-size:12.5px;border-radius:12px;padding:9px 11px;margin-bottom:11px;background:#eef3ff;color:var(--gc2);font-weight:600}
 .gcst.err{background:var(--redbg);color:var(--red)}
+/* ---------- Xem âm lịch (tháng): chỉ ngày dương + ngày âm, chữ to ---------- */
+.mtop{display:flex;align-items:center;gap:8px;margin:-2px 0 10px}
+.mtop .sp{flex:1}
+.lunb{padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:#fff;font-weight:600;font-size:12.5px;color:var(--ink2)}
+.lunb.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.mgrid.lunar .mc{min-height:92px;align-items:center;justify-content:center;gap:1px;text-align:center}
+.mgrid.lunar .ls{font-size:30px;font-weight:800;line-height:1.05;color:var(--ink)}
+.mgrid.lunar .ll{font-size:17px;font-weight:700;color:#8b7ba6;line-height:1.2}
+.mgrid.lunar .ll small{font-size:11px;font-weight:600}
+.mgrid.lunar .lt{font-size:11px;font-weight:700;color:var(--accent)}
+.mgrid.lunar .mc.lh .ll{color:var(--accent)}
+.mgrid.lunar .mc.sun .ls{color:#e0484f}
+.mgrid.lunar .mc.today{background:#fff1f5}
+@media(max-width:600px){
+  .mgrid.lunar .mc{min-height:66px;padding:4px 2px}
+  .mgrid.lunar .ls{font-size:21px}
+  .mgrid.lunar .ll{font-size:13px}
+  .mgrid.lunar .lt{font-size:9.5px}
+}
 </style>
 </head>
 <body>
@@ -551,7 +570,7 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
 
   <!-- ===== THÁNG ===== -->
   <section class="view" id="v-month">
-    <div class="card"><div class="mgrid" id="mgrid"></div></div>
+    <div class="card"><div class="mtop"><span class="sp"></span><button class="lunb" id="lunBtn" onclick="toggleLunar()">🌙 Xem âm lịch</button></div><div class="mgrid" id="mgrid"></div></div>
   </section>
 
   <!-- ===== NHẬT KÝ ===== -->
@@ -1008,14 +1027,18 @@ function renderNav(){
   if(view==='week'){const ws=wkStart(),we=addD(ws,6),a=parseD(ws),b=parseD(we);
     h=a.getMonth()===b.getMonth()?`${a.getDate()} – ${b.getDate()} tháng ${b.getMonth()+1}`:`${a.getDate()}/${a.getMonth()+1} – ${b.getDate()}/${b.getMonth()+1}`;
     h+=`<small>${ws<=todayS()&&todayS()<=we?'Tuần này':'Năm '+b.getFullYear()}</small>`;}
-  else if(view==='month'){const d=parseD(cur);h=`Tháng ${d.getMonth()+1}, ${d.getFullYear()}<small>Năm ${LUNAR.yearName(lun(cur).y)}</small>`;}
+  else if(view==='month'){const d=parseD(cur);
+    if(lunarMode){const a=lun(ymd(new Date(d.getFullYear(),d.getMonth(),1))),b=lun(ymd(new Date(d.getFullYear(),d.getMonth()+1,0)));
+      const yn=a.y===b.y?LUNAR.yearName(a.y):LUNAR.yearName(a.y)+' – '+LUNAR.yearName(b.y);
+      h=`Tháng ${d.getMonth()+1}, ${d.getFullYear()}<small>Âm lịch ${a.d}/${a.m} → ${b.d}/${b.m} · ${yn}</small>`;}
+    else h=`Tháng ${d.getMonth()+1}, ${d.getFullYear()}<small>Năm ${LUNAR.yearName(lun(cur).y)}</small>`;}
   else{const dd=daysBetween(todayS(),cur);const rel=dd===0?'Hôm nay':dd===1?'Ngày mai':dd===-1?'Hôm qua':dd>0?`${dd} ngày nữa`:`${-dd} ngày trước`;
     h=`${fmtLong(cur)}<small>${rel} · ${lun(cur).d}/${lun(cur).m}${lun(cur).leap?' nhuận':''} âm lịch</small>`;}
   $('navTitle').innerHTML=h;
 }
 function renderOverdue(){
   const list=overdueList(),el=$('overdue');
-  if(!list.length||view==='journal'||view==='spend'){el.innerHTML='';return;}
+  if(!list.length||view==='journal'||view==='spend'||(view==='month'&&lunarMode)){el.innerHTML='';return;}
   el.innerHTML=`<div class="od" id="odBox"><div class="odh">
     <span style="font-size:20px">⏰</span>
     <div><b>Chị có ${list.length} việc trễ hạn</b></div>
@@ -1176,11 +1199,28 @@ function renderWeek(){
   }
   $('wboard').innerHTML=h;
 }
+// Xem âm lịch: ẩn hết việc, chỉ còn ngày dương và ngày âm chữ to (nhớ lựa chọn trên máy)
+let lunarMode=(()=>{try{return localStorage.getItem('life_lunar')==='1';}catch(e){return false;}})();
+function toggleLunar(){lunarMode=!lunarMode;try{localStorage.setItem('life_lunar',lunarMode?'1':'0');}catch(e){}renderAll();}
 function renderMonth(){
   const d=parseD(cur),y=d.getFullYear(),mo=d.getMonth(),td=todayS();
   const start=weekStart(ymd(new Date(y,mo,1))),last=ymd(new Date(y,mo+1,0));
   let h=['T2','T3','T4','T5','T6','T7','CN'].map(w=>`<div class="mw">${w}</div>`).join('');
   let ds=start;
+  const lb=$('lunBtn');if(lb){lb.classList.toggle('on',lunarMode);lb.textContent=lunarMode?'📋 Xem công việc':'🌙 Xem âm lịch';}
+  $('mgrid').classList.toggle('lunar',lunarMode);
+  if(lunarMode){
+    while(true){
+      for(let i=0;i<7;i++){
+        const dd=parseD(ds),l=lun(ds),lh=l.d===1||l.d===15;
+        h+=`<div class="mc ${dd.getMonth()!==mo?'dim':''} ${ds===td?'today':''} ${lh?'lh':''} ${i===6?'sun':''}" onclick="goDay('${ds}')">
+          <div class="ls">${dd.getDate()}</div><div class="ll">${l.d}/${l.m}${l.leap?'<small> nhuận</small>':''}</div>${l.d===1?'<div class="lt">Mùng 1</div>':l.d===15?'<div class="lt">Rằm</div>':''}</div>`;
+        ds=addD(ds,1);
+      }
+      if(ds>last)break;
+    }
+    $('mgrid').innerHTML=h;return;
+  }
   while(true){
     for(let i=0;i<7;i++){
       const dd=parseD(ds),ts=tasksOn(ds).concat(gcOn(ds).map(e=>({start:e.allDay?'':e.start,created:0,gc:e}))).sort(byTime),j=L.journal[ds],mood=j&&j.mood?MOODS.find(m=>m.v===j.mood)?.e:'';
