@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 // Sang màn hoa khoá (chưa mở khoá) thì hiện thẳng, không mờ dần
-addEventListener('pagereveal',e=>{if(e.viewTransition&&sessionStorage.getItem('selami_auth')!=='1')e.viewTransition.skipTransition();});
+addEventListener('pagereveal',e=>{const v=e.viewTransition;if(v&&sessionStorage.getItem('selami_auth')!=='1'){v.ready.catch(()=>{});v.finished.catch(()=>{});v.skipTransition();}});
 </script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -2894,19 +2894,38 @@ function init(){
 init();
 
 // ── Lưu sẵn trang trên máy (service worker) để mở app / chuyển Tài chính ↔ Cuộc sống tức thì ──
-// Có bản app mới: nếu chị vừa mở mà chưa bấm gì thì tự tải lại cho lên bản mới; đang dùng thì để lần mở sau.
+// Có bản app mới: nếu chị vừa mở mà chưa bấm gì thì tự tải lại cho lên bản mới; đang dùng thì hiện nút "Có bản mới".
 (function(){
   if(!('serviceWorker' in navigator))return;
   let touched=false;const t0=Date.now();
   ['pointerdown','keydown'].forEach(ev=>addEventListener(ev,()=>{touched=true;},true));
+  const me=location.pathname==='/'?'/index.html':location.pathname;
+  // Đang dùng dở thì không tự tải lại: hiện nút nhỏ "Có bản mới" để chị bấm khi tiện
+  async function applyUpdate(){
+    try{const c=await caches.open('selami-v1');const r=await fetch(me,{cache:'no-cache'});if(r.ok)await c.put(me,r);}catch(_){}
+    location.reload();
+  }
+  function showUpd(){
+    if(document.getElementById('updBar'))return;
+    const b=document.createElement('button');b.id='updBar';b.type='button';b.textContent='✨ Có bản mới · Bấm để cập nhật';
+    b.style.cssText='position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9999;padding:10px 16px;border-radius:999px;border:0;background:#ec6a8e;color:#fff;font:600 13px "Be Vietnam Pro",system-ui,sans-serif;box-shadow:0 6px 20px rgba(236,106,142,.35);white-space:nowrap';
+    b.onclick=applyUpdate;document.body.appendChild(b);
+  }
   navigator.serviceWorker.addEventListener('message',e=>{
-    const d=e.data||{};if(d.type!=='selami-new')return;
-    const me=location.pathname==='/'?'/index.html':location.pathname;
-    if(d.page!==me||touched||Date.now()-t0>8000)return;
-    try{const k='selami_reload_at';if(Date.now()-(+sessionStorage.getItem(k)||0)<60000)return;sessionStorage.setItem(k,Date.now());}catch(_){return;}
+    const d=e.data||{};if(d.type!=='selami-new'||d.page!==me)return;
+    if(touched||Date.now()-t0>8000){showUpd();return;}
+    try{const k='selami_reload_at';if(Date.now()-(+sessionStorage.getItem(k)||0)<60000){showUpd();return;}sessionStorage.setItem(k,Date.now());}catch(_){return;}
     location.reload();
   });
-  addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{});});
+  // App để chạy nền (điện thoại) rồi mở lại: hỏi nhanh máy chủ xem có bản mới không
+  const etag=()=>fetch(me,{method:'HEAD',cache:'no-cache'}).then(r=>r.ok?r.headers.get('etag'):null).catch(()=>null);
+  let tag0=null,hidAt=0;
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden){hidAt=Date.now();return;}
+    if(!tag0||Date.now()-hidAt<30000)return;
+    etag().then(t=>{if(t&&t!==tag0)showUpd();});
+  });
+  addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{});setTimeout(()=>etag().then(t=>{tag0=t;}),3000);});
 })();
 </script>
 </body>
