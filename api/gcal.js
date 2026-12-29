@@ -61,8 +61,13 @@ function fromIcs(text, from, to, tz) {
   const skip = item => {
     const c = item.component;
     if ((c.getFirstPropertyValue('status') || '').toUpperCase() === 'CANCELLED') return true;
-    if (me) for (const a of c.getAllProperties('attendee')) {
-      if (String(a.getFirstValue() || '').toLowerCase().replace(/^mailto:/, '') === me && String(a.getParameter('partstat') || '').toUpperCase() === 'DECLINED') return true;
+    // Chỉ giữ buổi chị tự tạo hoặc đã nhận lời; buổi được mời mà chưa trả lời / từ chối / "có thể" thì bỏ
+    if (me) {
+      const org = String(c.getFirstPropertyValue('organizer') || '').toLowerCase().replace(/^mailto:/, '');
+      if (org === me) return false;
+      for (const a of c.getAllProperties('attendee')) {
+        if (String(a.getFirstValue() || '').toLowerCase().replace(/^mailto:/, '') === me) return String(a.getParameter('partstat') || '').toUpperCase() !== 'ACCEPTED';
+      }
     }
     return false;
   };

@@ -1285,8 +1285,8 @@ function renderGs(){
   const st=!on?'':gcErr?`<div class="gcst err">⚠️ ${esc(gcErr)}</div>`:gcBusy&&!GC.at?`<div class="gcst">Đang tải lịch…</div>`:
     `<div class="gcst">✓ Đã nối${GC.name?' lịch '+esc(GC.name):''} · ${n} lịch hẹn trong khoảng 2 tháng trước đến 6 tháng tới${atS?' · cập nhật lúc '+atS:''}</div>`;
   $('gsBody').innerHTML=`${st}<div id="gsMsg"></div>
-    <div class="fld"><label>Link lịch (Địa chỉ bí mật ở định dạng iCal)</label>
-      <textarea class="inp" id="gsUrl" rows="3" placeholder="https://calendar.google.com/calendar/ical/…/basic.ics" autocomplete="off" autocapitalize="off" spellcheck="false">${esc(gcUrl())}</textarea></div>
+    <div class="fld"><label>Link lịch</label>
+      <textarea class="inp" id="gsUrl" rows="3" placeholder="Dán link lịch vào đây" autocomplete="off" autocapitalize="off" spellcheck="false">${esc(gcUrl())}</textarea></div>
     <details ${on?'':'open'}><summary style="font-size:12.5px;font-weight:600;cursor:pointer;color:var(--ink2)">Cách lấy link (làm trên máy tính, 1 phút)</summary>
       <ol class="gcsteps">
         <li>Mở <b>calendar.google.com</b>, bấm ⚙️ → <b>Cài đặt</b> (Settings).</li>
