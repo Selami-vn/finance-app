@@ -2018,12 +2018,13 @@ function renderSpend(){
   const incomeRow=incomeM?`<div class="kv"><span>Tiền vào trong tháng</span><b style="color:var(--green)">+${fmtD(incomeM)}</b></div>`:'';
   if(fp&&(fp.plan>0||incomeM>0)){
     const held=mf.filter(x=>x.type==='plan').reduce((a,x)=>a+x.amount,0);
-    const budget=fp.plan+incomeM;
-    const pct=budget>0?tot/budget*100:0,pctH=budget>0?Math.min(100-Math.min(100,pct),held/budget*100):0,remain=budget-tot-held;
-    // Tiền vào cộng vào thẻ; cho mượn trừ, thu nợ cộng lại như trước.
     const lentM=mf.filter(x=>x.type==='lend').reduce((a,x)=>a+x.amount,0),collM=mf.filter(x=>x.type==='collect').reduce((a,x)=>a+x.amount,0);
     const borrowedM=mf.filter(x=>x.type==='borrow').reduce((a,x)=>a+x.amount,0),repaidM=mf.filter(x=>x.type==='repay').reduce((a,x)=>a+x.amount,0);
-    const inCard=budget-tot-lentM+collM+borrowedM-repaidM;
+    // Tiền được tiêu của tháng (chị chốt 01/01/2027): kế hoạch + tiền vào + tiền thu lại (người ta trả chị) − tiền chị trả nợ trong tháng đó.
+    // Mượn lúc nào không quan trọng: trả trong tháng nào thì trừ vào tháng đó. Cho mượn vẫn như cũ: trừ thẻ, không trừ tiền được tiêu.
+    const budget=fp.plan+incomeM+collM-repaidM;
+    const pct=budget>0?tot/budget*100:(tot>0?100:0),pctH=budget>0?Math.min(100-Math.min(100,pct),held/budget*100):0,remain=budget-tot-held;
+    const inCard=fp.plan+incomeM-tot-lentM+collM+borrowedM-repaidM; // tiền thật trong thẻ (không phụ thuộc cách tính tiền được tiêu)
     const netLend=lentM-collM,netDebt=borrowedM-repaidM;
     const loanNote=netLend>0?'đã trừ '+fmtD(netLend)+' đang cho mượn':netLend<0?'đã cộng '+fmtD(-netLend)+' được trả lại':'';
     const debtNote=netDebt>0?'đã cộng '+fmtD(netDebt)+' tiền mượn':netDebt<0?'đã trừ '+fmtD(-netDebt)+' tiền trả nợ':'';
@@ -2031,6 +2032,8 @@ function renderSpend(){
     h+=`<div class="incard"><span>💳 Trong thẻ nên còn</span><b style="color:${inCard>=0?'var(--ink)':'var(--red)'}">${fmtD(inCard)}</b><small>${cardNote}</small></div>
       <div class="kv"><span>Tổng tháng (chi tiêu + hụi)</span><b>${fmtD(fp.plan)}</b></div>
       ${incomeRow}
+      ${collM?`<div class="kv"><span>Tiền thu lại trong tháng</span><b style="color:var(--green)">+${fmtD(collM)}</b></div>`:''}
+      ${repaidM?`<div class="kv"><span>Trả nợ trong tháng</span><b style="color:var(--red)">−${fmtD(repaidM)}</b></div>`:''}
       <div class="bar" style="display:flex"><i class="${pct>=100?'over':pct>=80?'warn':''}" style="width:${Math.min(100,pct)}%"></i><i style="width:${pctH}%;background:repeating-linear-gradient(45deg,#9db4f0 0 5px,#c7d5fa 5px 10px);border-radius:0 99px 99px 0"></i></div>
       ${held?`<div class="kv"><span>📌 Giữ cho khoản cần chi</span><b style="color:#3a62c4">${fmtD(held)}</b></div>`:''}
       <div class="kv"><span>${remain>=0?'Còn được tiêu':'Đã vượt kế hoạch'}</span><b style="color:${remain>=0?'var(--green)':'var(--red)'}">${fmtD(Math.abs(remain))}</b></div>
